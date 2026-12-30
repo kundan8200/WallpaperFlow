@@ -521,7 +521,7 @@ namespace WallpaperFlow
                     }
 
                     int showCount = Math.Min(tracks.Count, 30);
-                    _lblStatus.Text = string.Format("Showing {0} tracks ({1}) • Ranked by Smart Radio algorithm • Zero ads.", showCount, filter);
+                    _lblStatus.Text = string.Format("Showing {0} full-length songs ({1}) • Full timeline • Zero ads • Smart Radio.", showCount, filter);
                     for (int i = 0; i < showCount; i++)
                     {
                         AddTrackRow(tracks[i], token);

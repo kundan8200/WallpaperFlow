@@ -33,9 +33,14 @@ namespace WallpaperFlow
 
         public string GetBadgeText()
         {
-            if (IsLocal) return "LOCAL • FULL";
-            if (IsPreview) return "30s PREVIEW";
-            return "FULL • AD-FREE";
+            string dur = string.Empty;
+            if (DurationSeconds > 0)
+            {
+                dur = string.Format("{0}:{1:D2} • ", DurationSeconds / 60, DurationSeconds % 60);
+            }
+            if (IsLocal) return dur + "LOCAL • FULL";
+            if (IsPreview) return dur + "PREVIEW";
+            return dur + "FULL • AD-FREE";
         }
 
         public string GetSpotifySearchUrl()

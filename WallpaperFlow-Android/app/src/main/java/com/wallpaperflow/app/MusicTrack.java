@@ -17,9 +17,13 @@ public class MusicTrack {
     public boolean isLocal = false;
 
     public String getBadgeText() {
-        if (isLocal) return "LOCAL • FULL";
-        if (isPreview) return "30s PREVIEW";
-        return "FULL • AD-FREE";
+        String dur = "";
+        if (durationSeconds > 0) {
+            dur = String.format(java.util.Locale.US, "%d:%02d • ", durationSeconds / 60, durationSeconds % 60);
+        }
+        if (isLocal) return dur + "LOCAL • FULL";
+        if (isPreview) return dur + "PREVIEW";
+        return dur + "FULL • AD-FREE";
     }
 
     public String getSpotifySearchUrl() {

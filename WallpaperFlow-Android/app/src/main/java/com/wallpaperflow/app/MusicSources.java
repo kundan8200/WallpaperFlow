@@ -19,30 +19,43 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-// Legal, ad-free, zero-API-key music library sources for Android:
+// Full-length, legal, ad-free, zero-API-key music library sources for Android (NO 30-second previews!):
 // 1. Phone MediaStore local MP3/M4A/FLAC songs (100% full-length offline)
-// 2. Audius public API (full-length ad-free streams)
-// 3. iTunes Search API (official 30s previews of Hindi/English/Punjabi hits + album art)
+// 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
 public class MusicSources {
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/1.2";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/1.6";
+    private static final int MIN_FULL_SECONDS = 60;
+    private static final int MAX_FULL_SECONDS = 900;
 
     public List<MusicTrack> searchOnline(String query, String language) {
         List<MusicTrack> combined = new ArrayList<>();
         String lang = (language == null || language.isEmpty()) ? "All" : language;
-        String q = buildQuery(query, lang);
+        String trimmed = query != null ? query.trim() : "";
 
         try {
-            combined.addAll(searchAudius(q, lang));
-        } catch (Exception ignored) {}
-
-        try {
-            combined.addAll(searchItunes(q, lang));
+            if (trimmed.isEmpty() && lang.equalsIgnoreCase("All")) {
+                // Balanced full-length mix across Hindi, Punjabi & Trending English/Global
+                combined.addAll(searchAudius("hindi song", "Hindi", 10));
+                combined.addAll(searchAudius("punjabi song", "Punjabi", 10));
+                combined.addAll(fetchAudiusTrending(10));
+            } else {
+                String q = buildQuery(trimmed, lang);
+                combined.addAll(searchAudius(q, lang, 25));
+                if (combined.size() < 4) {
+                    String broader = lang.equalsIgnoreCase("Hindi") ? "hindi song"
+                            : lang.equalsIgnoreCase("Punjabi") ? "punjabi song"
+                            : "english pop song";
+                    combined.addAll(searchAudius(broader, lang, 12));
+                }
+            }
         } catch (Exception ignored) {}
 
         List<MusicTrack> unique = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (MusicTrack t : combined) {
-            if (t != null && !t.id.isEmpty() && !t.streamUrl.isEmpty() && seen.add(t.id)) {
+            if (t == null || t.id.isEmpty() || t.streamUrl.isEmpty() || t.isPreview) continue;
+            if (t.durationSeconds > 0 && (t.durationSeconds < MIN_FULL_SECONDS || t.durationSeconds > MAX_FULL_SECONDS)) continue;
+            if (seen.add(t.id)) {
                 unique.add(t);
             }
         }
@@ -97,16 +110,24 @@ public class MusicSources {
         return list;
     }
 
-    private List<MusicTrack> searchAudius(String query, String defaultLang) throws Exception {
-        List<MusicTrack> list = new ArrayList<>();
+    private List<MusicTrack> fetchAudiusTrending(int maxCount) throws Exception {
+        return fetchAudiusEndpoint("/v1/tracks/trending?app_name=WallpaperFlow", "English", maxCount);
+    }
+
+    private List<MusicTrack> searchAudius(String query, String defaultLang, int maxCount) throws Exception {
         String encoded = URLEncoder.encode(query, "UTF-8");
+        return fetchAudiusEndpoint("/v1/tracks/search?query=" + encoded + "&app_name=WallpaperFlow", defaultLang, maxCount);
+    }
+
+    private List<MusicTrack> fetchAudiusEndpoint(String relativePath, String defaultLang, int maxCount) throws Exception {
+        List<MusicTrack> list = new ArrayList<>();
         String[] hosts = new String[]{"https://api.audius.co", "https://discoveryprovider.audius.co"};
         String json = null;
         String activeHost = hosts[0];
 
         for (String host : hosts) {
             try {
-                String res = httpGetString(host + "/v1/tracks/search?query=" + encoded + "&app_name=WallpaperFlow", 10000);
+                String res = httpGetString(host + relativePath, 12000);
                 if (res != null && res.contains("\"data\"")) {
                     json = res;
                     activeHost = host;
@@ -120,12 +141,15 @@ public class MusicSources {
         JSONArray data = root.optJSONArray("data");
         if (data == null) return list;
 
-        for (int i = 0; i < data.length() && i < 14; i++) {
+        int added = 0;
+        for (int i = 0; i < data.length() && added < maxCount; i++) {
             JSONObject item = data.optJSONObject(i);
             if (item == null) continue;
             String id = item.optString("id", "");
             String title = item.optString("title", "");
+            int dur = item.optInt("duration", 0);
             if (id.isEmpty() || title.isEmpty()) continue;
+            if (dur < MIN_FULL_SECONDS || dur > MAX_FULL_SECONDS) continue;
 
             String artist = "Audius Artist";
             JSONObject user = item.optJSONObject("user");
@@ -148,53 +172,12 @@ public class MusicSources {
             t.language = guessLanguage(title + " " + artist, defaultLang.equals("All") ? "English" : defaultLang);
             t.streamUrl = activeHost + "/v1/tracks/" + URLEncoder.encode(id, "UTF-8") + "/stream?app_name=WallpaperFlow";
             t.artworkUrl = art;
-            t.durationSeconds = item.optInt("duration", 0);
+            t.durationSeconds = dur;
             t.source = "Audius";
             t.isPreview = false;
             t.isLocal = false;
             list.add(t);
-        }
-        return list;
-    }
-
-    private List<MusicTrack> searchItunes(String query, String defaultLang) throws Exception {
-        List<MusicTrack> list = new ArrayList<>();
-        String encoded = URLEncoder.encode(query, "UTF-8");
-        String country = (defaultLang.equals("Hindi") || defaultLang.equals("Punjabi")) ? "IN" : "US";
-        String url = "https://itunes.apple.com/search?term=" + encoded + "&media=music&entity=song&country=" + country + "&limit=20";
-        String json = httpGetString(url, 10000);
-        if (json == null || json.isEmpty()) return list;
-
-        JSONObject root = new JSONObject(json);
-        JSONArray results = root.optJSONArray("results");
-        if (results == null) return list;
-
-        for (int i = 0; i < results.length(); i++) {
-            JSONObject item = results.optJSONObject(i);
-            if (item == null) continue;
-            String previewUrl = item.optString("previewUrl", "");
-            String title = item.optString("trackName", "");
-            String artist = item.optString("artistName", "");
-            String id = item.optString("trackId", "");
-            if (previewUrl.isEmpty() || title.isEmpty()) continue;
-
-            String art = item.optString("artworkUrl100", "");
-            if (!art.isEmpty()) art = art.replace("100x100bb", "300x300bb");
-
-            MusicTrack t = new MusicTrack();
-            t.id = "itunes:" + id;
-            t.title = cleanText(title);
-            t.artist = cleanText(artist);
-            t.album = cleanText(item.optString("collectionName", ""));
-            t.language = guessLanguage(title + " " + artist + " " + item.optString("primaryGenreName", ""),
-                    defaultLang.equals("All") ? "English" : defaultLang);
-            t.streamUrl = previewUrl;
-            t.artworkUrl = art;
-            t.durationSeconds = 30;
-            t.source = "iTunes";
-            t.isPreview = true;
-            t.isLocal = false;
-            list.add(t);
+            added++;
         }
         return list;
     }
@@ -402,10 +385,10 @@ public class MusicSources {
             if (lang.equalsIgnoreCase("Punjabi") && !q.toLowerCase().contains("punjabi")) return q + " punjabi";
             return q;
         }
-        if (lang.equalsIgnoreCase("Hindi")) return "bollywood hindi hits arijit";
-        if (lang.equalsIgnoreCase("Punjabi")) return "punjabi hits diljit ap dhillon";
-        if (lang.equalsIgnoreCase("English")) return "top english pop hits";
-        return "hindi punjabi english top hits";
+        if (lang.equalsIgnoreCase("Hindi")) return "hindi song";
+        if (lang.equalsIgnoreCase("Punjabi")) return "punjabi song";
+        if (lang.equalsIgnoreCase("English")) return "english pop song";
+        return "hindi punjabi english";
     }
 
     public static String guessLanguage(String text, String fallback) {
@@ -420,6 +403,7 @@ public class MusicSources {
 
     private static String cleanText(String s) {
         if (s == null) return "";
+        s = s.replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
         s = s.replace('\r', ' ').replace('\n', ' ').trim();
         while (s.contains("  ")) s = s.replace("  ", " ");
         if (s.length() > 64) s = s.substring(0, 61) + "...";

@@ -8,13 +8,14 @@ using System.Web.Script.Serialization;
 
 namespace WallpaperFlow
 {
-    // Legal, zero-API-key, ad-free music sources:
+    // Full-length, legal, zero-API-key, ad-free music sources (NO 30-second previews!):
     // 1. Local MP3/M4A/WAV/WMA folders (100% full-length offline songs)
-    // 2. Audius public API (full-length ad-free creator/remix tracks)
-    // 3. iTunes Search API (official 30-sec previews of Hindi/English/Punjabi songs + album art)
+    // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
     public class MusicSources
     {
-        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/1.2";
+        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/1.6";
+        private const int MinFullTrackSeconds = 60;
+        private const int MaxFullTrackSeconds = 900;
 
         public MusicSources()
         {
@@ -30,30 +31,43 @@ namespace WallpaperFlow
         {
             List<MusicTrack> combined = new List<MusicTrack>();
             string lang = string.IsNullOrEmpty(language) ? "All" : language;
-            string effectiveQuery = BuildQuery(query, lang);
+            string trimmed = (query ?? string.Empty).Trim();
 
-            // 1. Audius full-length ad-free catalog
             try
             {
-                List<MusicTrack> audius = SearchAudius(effectiveQuery, lang);
-                if (audius != null && audius.Count > 0) combined.AddRange(audius);
+                if (string.IsNullOrEmpty(trimmed) && string.Equals(lang, "All", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Rich full-length mix across Hindi, Punjabi, and Trending English/Global
+                    combined.AddRange(SearchAudius("hindi song", "Hindi", 10));
+                    combined.AddRange(SearchAudius("punjabi song", "Punjabi", 10));
+                    combined.AddRange(FetchAudiusTrending(10));
+                }
+                else
+                {
+                    string effectiveQuery = BuildQuery(trimmed, lang);
+                    combined.AddRange(SearchAudius(effectiveQuery, lang, 25));
+
+                    // Fallback to broader language search if specific query returned very few full tracks
+                    if (combined.Count < 4)
+                    {
+                        string broader = string.Equals(lang, "Hindi", StringComparison.OrdinalIgnoreCase) ? "hindi song"
+                            : string.Equals(lang, "Punjabi", StringComparison.OrdinalIgnoreCase) ? "punjabi song"
+                            : "english pop song";
+                        combined.AddRange(SearchAudius(broader, lang, 12));
+                    }
+                }
             }
             catch { }
 
-            // 2. iTunes official previews (rich Hindi / English / Punjabi hits + crisp album art)
-            try
-            {
-                List<MusicTrack> itunes = SearchItunes(effectiveQuery, lang);
-                if (itunes != null && itunes.Count > 0) combined.AddRange(itunes);
-            }
-            catch { }
-
-            // Deduplicate by ID
+            // Deduplicate by ID and strictly keep full-length tracks only
             List<MusicTrack> unique = new List<MusicTrack>();
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (MusicTrack t in combined)
             {
-                if (t != null && !string.IsNullOrEmpty(t.Id) && !string.IsNullOrEmpty(t.StreamUrl) && seen.Add(t.Id))
+                if (t == null || string.IsNullOrEmpty(t.Id) || string.IsNullOrEmpty(t.StreamUrl)) continue;
+                if (t.IsPreview) continue;
+                if (t.DurationSeconds > 0 && (t.DurationSeconds < MinFullTrackSeconds || t.DurationSeconds > MaxFullTrackSeconds)) continue;
+                if (seen.Add(t.Id))
                 {
                     unique.Add(t);
                 }
@@ -119,10 +133,20 @@ namespace WallpaperFlow
             return tracks;
         }
 
-        private List<MusicTrack> SearchAudius(string query, string defaultLanguage)
+        private List<MusicTrack> FetchAudiusTrending(int maxCount)
+        {
+            return FetchAudiusEndpoint("/v1/tracks/trending?app_name=WallpaperFlow", "English", maxCount);
+        }
+
+        private List<MusicTrack> SearchAudius(string query, string defaultLanguage, int maxCount)
+        {
+            string encoded = Uri.EscapeDataString(query);
+            return FetchAudiusEndpoint("/v1/tracks/search?query=" + encoded + "&app_name=WallpaperFlow", defaultLanguage, maxCount);
+        }
+
+        private List<MusicTrack> FetchAudiusEndpoint(string relativePath, string defaultLanguage, int maxCount)
         {
             List<MusicTrack> list = new List<MusicTrack>();
-            string encoded = Uri.EscapeDataString(query);
             string[] hosts = new string[]
             {
                 "https://api.audius.co",
@@ -135,8 +159,8 @@ namespace WallpaperFlow
             {
                 try
                 {
-                    string url = host + "/v1/tracks/search?query=" + encoded + "&app_name=WallpaperFlow";
-                    json = HttpGetString(url, 10000);
+                    string url = host + relativePath;
+                    json = HttpGetString(url, 12000);
                     if (!string.IsNullOrEmpty(json) && json.Contains("\"data\""))
                     {
                         activeHost = host;
@@ -156,13 +180,15 @@ namespace WallpaperFlow
             int count = 0;
             foreach (object obj in data)
             {
-                if (count >= 14) break;
+                if (count >= maxCount) break;
                 Dictionary<string, object> item = obj as Dictionary<string, object>;
                 if (item == null) continue;
 
                 string id = GetString(item, "id");
                 string title = GetString(item, "title");
+                int dur = GetInt(item, "duration");
                 if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(title)) continue;
+                if (dur < MinFullTrackSeconds || dur > MaxFullTrackSeconds) continue;
 
                 string artist = "Audius Artist";
                 if (item.ContainsKey("user"))
@@ -186,7 +212,6 @@ namespace WallpaperFlow
                     }
                 }
 
-                int dur = GetInt(item, "duration");
                 string lang = GuessLanguage(title + " " + artist, defaultLanguage == "All" ? "English" : defaultLanguage);
 
                 list.Add(new MusicTrack
@@ -208,55 +233,6 @@ namespace WallpaperFlow
             return list;
         }
 
-        private List<MusicTrack> SearchItunes(string query, string defaultLanguage)
-        {
-            List<MusicTrack> list = new List<MusicTrack>();
-            string encoded = Uri.EscapeDataString(query);
-            string country = (defaultLanguage == "Hindi" || defaultLanguage == "Punjabi") ? "IN" : "US";
-            string url = string.Format("https://itunes.apple.com/search?term={0}&media=music&entity=song&country={1}&limit=20", encoded, country);
-            string json = HttpGetString(url, 10000);
-            if (string.IsNullOrEmpty(json)) return list;
-
-            Dictionary<string, object> root = ParseJsonObject(json);
-            if (root == null || !root.ContainsKey("results")) return list;
-            ArrayList results = root["results"] as ArrayList;
-            if (results == null) return list;
-
-            foreach (object obj in results)
-            {
-                Dictionary<string, object> item = obj as Dictionary<string, object>;
-                if (item == null) continue;
-
-                string previewUrl = GetString(item, "previewUrl");
-                string title = GetString(item, "trackName");
-                string artist = GetString(item, "artistName");
-                string trackId = GetString(item, "trackId");
-                if (string.IsNullOrEmpty(previewUrl) || string.IsNullOrEmpty(title)) continue;
-
-                string art = GetString(item, "artworkUrl100");
-                if (!string.IsNullOrEmpty(art)) art = art.Replace("100x100bb", "300x300bb");
-
-                string genre = GetString(item, "primaryGenreName");
-                string lang = GuessLanguage(title + " " + artist + " " + genre, defaultLanguage == "All" ? "English" : defaultLanguage);
-
-                list.Add(new MusicTrack
-                {
-                    Id = "itunes:" + trackId,
-                    Title = CleanText(title),
-                    Artist = CleanText(artist),
-                    Album = CleanText(GetString(item, "collectionName")),
-                    Language = lang,
-                    StreamUrl = previewUrl,
-                    ArtworkUrl = art,
-                    DurationSeconds = 30,
-                    Source = "iTunes",
-                    IsPreview = true,
-                    IsLocal = false
-                });
-            }
-            return list;
-        }
-
         private static string BuildQuery(string rawQuery, string language)
         {
             string q = (rawQuery ?? string.Empty).Trim();
@@ -269,10 +245,10 @@ namespace WallpaperFlow
                 return q;
             }
 
-            if (string.Equals(language, "Hindi", StringComparison.OrdinalIgnoreCase)) return "bollywood hindi hits arijit";
-            if (string.Equals(language, "Punjabi", StringComparison.OrdinalIgnoreCase)) return "punjabi hits diljit ap dhillon";
-            if (string.Equals(language, "English", StringComparison.OrdinalIgnoreCase)) return "top english pop hits";
-            return "hindi punjabi english top hits";
+            if (string.Equals(language, "Hindi", StringComparison.OrdinalIgnoreCase)) return "hindi song";
+            if (string.Equals(language, "Punjabi", StringComparison.OrdinalIgnoreCase)) return "punjabi song";
+            if (string.Equals(language, "English", StringComparison.OrdinalIgnoreCase)) return "english pop song";
+            return "hindi punjabi english";
         }
 
         public static string GuessLanguage(string text, string fallback)
@@ -524,6 +500,7 @@ namespace WallpaperFlow
         private static string CleanText(string s)
         {
             if (string.IsNullOrEmpty(s)) return string.Empty;
+            s = s.Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&amp;", "&");
             s = s.Replace("\r", " ").Replace("\n", " ").Trim();
             while (s.Contains("  ")) s = s.Replace("  ", " ");
             if (s.Length > 70) s = s.Substring(0, 67) + "...";

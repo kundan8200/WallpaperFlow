@@ -327,7 +327,7 @@ public class MusicUiController {
                             return;
                         }
                         int count = Math.min(finalTracks.size(), 25);
-                        tvStatus.setText("Showing " + count + " tracks (" + filter + ") • Smart Radio ranked • Ad-free");
+                        tvStatus.setText("Showing " + count + " full-length songs (" + filter + ") • Full timeline • Ad-free");
                         for (int i = 0; i < count; i++) {
                             addTrackRow(finalTracks.get(i), token);
                         }
