@@ -19,8 +19,8 @@ namespace WallpaperFlow
         public RoundedPanel()
         {
             CornerRadius = 12;
-            BorderColor = Color.FromArgb(36, 52, 84);
-            FillColor = Color.FromArgb(17, 26, 46);
+            BorderColor = Color.FromArgb(108, 88, 184);
+            FillColor = Color.FromArgb(30, 23, 58);
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true);
             BackColor = Color.Transparent;
@@ -29,12 +29,20 @@ namespace WallpaperFlow
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Color outer = (Parent != null && Parent.BackColor.A == 255) ? Parent.BackColor : Color.FromArgb(11, 17, 32);
+            Color outer = (Parent != null && Parent.BackColor.A == 255) ? Parent.BackColor : Color.FromArgb(18, 14, 36);
             using (SolidBrush bg = new SolidBrush(outer))
             {
                 e.Graphics.FillRectangle(bg, ClientRectangle);
             }
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            // Hard 2D manga/anime offset shadow
+            RectangleF shadowRect = new RectangleF(3f, 3f, Width - 3.5f, Height - 3.5f);
+            using (GraphicsPath sp = IconHelper.CreateRoundedRect(shadowRect, CornerRadius))
+            using (SolidBrush sb = new SolidBrush(Color.FromArgb(9, 6, 20)))
+            {
+                e.Graphics.FillPath(sb, sp);
+            }
+            // Cel-shaded card body
+            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 4f, Height - 4f);
             using (GraphicsPath path = IconHelper.CreateRoundedRect(rect, CornerRadius))
             {
                 using (SolidBrush fill = new SolidBrush(FillColor))
@@ -47,12 +55,12 @@ namespace WallpaperFlow
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 4f, Height - 4f);
             using (GraphicsPath path = IconHelper.CreateRoundedRect(rect, CornerRadius))
             {
                 if (BorderColor.A > 0)
                 {
-                    using (Pen pen = new Pen(BorderColor, 1f))
+                    using (Pen pen = new Pen(BorderColor, 2f))
                     {
                         e.Graphics.DrawPath(pen, path);
                     }
@@ -76,14 +84,14 @@ namespace WallpaperFlow
 
         public RoundedButton()
         {
-            CornerRadius = 8;
-            NormalColor = Color.FromArgb(26, 38, 66);
-            HoverColor = Color.FromArgb(38, 56, 94);
-            PressColor = Color.FromArgb(19, 29, 51);
-            BorderColor = Color.FromArgb(48, 68, 108);
-            ActiveColor = Color.FromArgb(14, 165, 233);
-            ForeColor = Color.FromArgb(241, 245, 249);
-            Font = new Font("Segoe UI", 9.25f, FontStyle.Regular);
+            CornerRadius = 9;
+            NormalColor = Color.FromArgb(40, 31, 77);
+            HoverColor = Color.FromArgb(56, 43, 108);
+            PressColor = Color.FromArgb(24, 18, 48);
+            BorderColor = Color.FromArgb(108, 88, 184);
+            ActiveColor = Color.FromArgb(255, 79, 163);
+            ForeColor = Color.FromArgb(255, 248, 254);
+            Font = new Font("Segoe UI", 9.25f, FontStyle.Bold);
             Cursor = Cursors.Hand;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true);
             BackColor = Color.Transparent;
@@ -143,27 +151,40 @@ namespace WallpaperFlow
             Color fill = IsActive ? ActiveColor : NormalColor;
             if (!Enabled)
             {
-                fill = Color.FromArgb(22, 30, 48);
+                fill = Color.FromArgb(28, 22, 50);
             }
             else if (_pressed)
             {
-                fill = IsActive ? Color.FromArgb(2, 132, 199) : PressColor;
+                fill = IsActive ? Color.FromArgb(215, 52, 132) : PressColor;
             }
             else if (_hover)
             {
-                fill = IsActive ? Color.FromArgb(56, 189, 248) : HoverColor;
+                fill = IsActive ? Color.FromArgb(255, 110, 184) : HoverColor;
             }
 
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            // Hard 2D cel-shaded offset shadow
+            if (!_pressed)
+            {
+                RectangleF shRect = new RectangleF(2.5f, 2.5f, Width - 3f, Height - 3f);
+                using (GraphicsPath sp = IconHelper.CreateRoundedRect(shRect, CornerRadius))
+                using (SolidBrush sb = new SolidBrush(Color.FromArgb(9, 6, 20)))
+                {
+                    e.Graphics.FillPath(sb, sp);
+                }
+            }
+
+            float shift = _pressed ? 1.5f : 0f;
+            RectangleF rect = new RectangleF(0.5f + shift, 0.5f + shift, Width - 3.5f, Height - 3.5f);
             using (GraphicsPath path = IconHelper.CreateRoundedRect(rect, CornerRadius))
             {
                 using (SolidBrush brush = new SolidBrush(fill))
                 {
                     e.Graphics.FillPath(brush, path);
                 }
-                if (BorderColor.A > 0 && !IsActive)
+                Color outline = IsActive ? Color.FromArgb(255, 214, 236) : BorderColor;
+                if (outline.A > 0)
                 {
-                    using (Pen pen = new Pen(BorderColor, 1f))
+                    using (Pen pen = new Pen(outline, 1.8f))
                     {
                         e.Graphics.DrawPath(pen, path);
                     }
@@ -178,15 +199,15 @@ namespace WallpaperFlow
 
     public class MainForm : Form
     {
-        private readonly Color _bgColor = Color.FromArgb(11, 17, 32);
-        private readonly Color _cardColor = Color.FromArgb(17, 26, 46);
-        private readonly Color _inputBg = Color.FromArgb(24, 35, 58);
-        private readonly Color _textPrimary = Color.FromArgb(241, 245, 249);
-        private readonly Color _textSecondary = Color.FromArgb(148, 163, 184);
-        private readonly Color _accent = Color.FromArgb(56, 189, 248);
-        private readonly Color _accentDark = Color.FromArgb(14, 165, 233);
-        private readonly Color _success = Color.FromArgb(34, 197, 94);
-        private readonly Color _warning = Color.FromArgb(245, 158, 11);
+        private readonly Color _bgColor = Color.FromArgb(18, 14, 36);
+        private readonly Color _cardColor = Color.FromArgb(30, 23, 58);
+        private readonly Color _inputBg = Color.FromArgb(40, 31, 77);
+        private readonly Color _textPrimary = Color.FromArgb(255, 248, 254);
+        private readonly Color _textSecondary = Color.FromArgb(194, 184, 232);
+        private readonly Color _accent = Color.FromArgb(56, 232, 255);
+        private readonly Color _accentDark = Color.FromArgb(255, 79, 163);
+        private readonly Color _success = Color.FromArgb(56, 245, 160);
+        private readonly Color _warning = Color.FromArgb(255, 209, 102);
 
         private readonly AppSettings _settings;
         private readonly WallpaperService _service;
@@ -322,6 +343,40 @@ namespace WallpaperFlow
             base.SetVisibleCore(value);
         }
 
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            base.OnPaintBackground(e);
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            // Subtle 2D anime twilight sky band & sakura sparkle accents
+            using (LinearGradientBrush sky = new LinearGradientBrush(
+                new Rectangle(0, 0, Width, 74),
+                Color.FromArgb(46, 20, 82),
+                _bgColor,
+                LinearGradientMode.Vertical))
+            {
+                g.FillRectangle(sky, new Rectangle(0, 0, Width, 74));
+            }
+            using (SolidBrush petal = new SolidBrush(Color.FromArgb(75, 255, 130, 195)))
+            {
+                g.FillEllipse(petal, 224, 10, 8, 5);
+                g.FillEllipse(petal, 536, 52, 7, 4);
+                g.FillEllipse(petal, 850, 24, 8, 5);
+                g.FillEllipse(petal, 14, 58, 6, 4);
+            }
+            using (SolidBrush star = new SolidBrush(Color.FromArgb(140, 255, 240, 254)))
+            {
+                g.FillEllipse(star, 240, 50, 3, 3);
+                g.FillEllipse(star, 548, 12, 3, 3);
+                g.FillEllipse(star, 854, 54, 2, 2);
+            }
+            using (Pen divider = new Pen(Color.FromArgb(120, 255, 79, 163), 2f))
+            {
+                g.DrawLine(divider, 0, 66, Width, 66);
+            }
+        }
+
         private void InitializeWindow()
         {
             Text = "WallpaperFlow — Automatic Desktop Wallpaper";
@@ -350,38 +405,38 @@ namespace WallpaperFlow
             Controls.Add(logoBox);
 
             Label appTitle = new Label();
-            appTitle.Text = "WallpaperFlow";
-            appTitle.Font = new Font("Segoe UI", 16f, FontStyle.Bold);
+            appTitle.Text = "★ WallpaperFlow";
+            appTitle.Font = new Font("Segoe UI", 15.5f, FontStyle.Bold);
             appTitle.ForeColor = _textPrimary;
             appTitle.AutoSize = true;
-            appTitle.Location = new Point(68, 12);
+            appTitle.Location = new Point(66, 11);
             Controls.Add(appTitle);
 
             Label appSubtitle = new Label();
-            appSubtitle.Text = string.Format("v{0} • Wallpapers + Music", AppUpdater.CurrentVersion);
-            appSubtitle.Font = new Font("Segoe UI", 8.5f, FontStyle.Regular);
-            appSubtitle.ForeColor = _textSecondary;
+            appSubtitle.Text = string.Format("✦ 2D Anime v{0} • Walls & Music", AppUpdater.CurrentVersion);
+            appSubtitle.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
+            appSubtitle.ForeColor = _accentDark;
             appSubtitle.AutoSize = true;
-            appSubtitle.Location = new Point(70, 39);
+            appSubtitle.Location = new Point(68, 39);
             Controls.Add(appSubtitle);
 
             // Tab Switcher Buttons in Header
             _tabDashboard = new RoundedButton();
-            _tabDashboard.Text = "Dashboard";
+            _tabDashboard.Text = "✦ Home";
             _tabDashboard.IsActive = true;
             _tabDashboard.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
-            _tabDashboard.Location = new Point(248, 18);
-            _tabDashboard.Size = new Size(92, 34);
+            _tabDashboard.Location = new Point(268, 18);
+            _tabDashboard.Size = new Size(86, 34);
             _tabDashboard.CornerRadius = 9;
             _tabDashboard.Click += (s, e) => SwitchTab(0);
             Controls.Add(_tabDashboard);
 
             _tabSearch = new RoundedButton();
-            _tabSearch.Text = "Wallpapers";
+            _tabSearch.Text = "✦ Walls";
             _tabSearch.IsActive = false;
             _tabSearch.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
-            _tabSearch.Location = new Point(346, 18);
-            _tabSearch.Size = new Size(96, 34);
+            _tabSearch.Location = new Point(360, 18);
+            _tabSearch.Size = new Size(88, 34);
             _tabSearch.CornerRadius = 9;
             _tabSearch.Click += (s, e) => SwitchTab(1);
             Controls.Add(_tabSearch);
@@ -389,10 +444,10 @@ namespace WallpaperFlow
             _tabMusic = new RoundedButton();
             _tabMusic.Text = "♪ Music";
             _tabMusic.IsActive = false;
-            _tabMusic.ActiveColor = Color.FromArgb(29, 185, 84);
+            _tabMusic.ActiveColor = Color.FromArgb(25, 195, 125);
             _tabMusic.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
-            _tabMusic.Location = new Point(448, 18);
-            _tabMusic.Size = new Size(92, 34);
+            _tabMusic.Location = new Point(454, 18);
+            _tabMusic.Size = new Size(88, 34);
             _tabMusic.CornerRadius = 9;
             _tabMusic.Click += (s, e) => SwitchTab(2);
             Controls.Add(_tabMusic);

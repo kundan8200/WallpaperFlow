@@ -25,6 +25,7 @@ namespace WallpaperFlow
             }
         }
 
+        // Crisp 2D Anime Mt. Fuji + Sakura twilight icon
         public static Bitmap DrawIconBitmap(int size)
         {
             Bitmap bmp = new Bitmap(size, size);
@@ -42,67 +43,68 @@ namespace WallpaperFlow
                 {
                     using (LinearGradientBrush bgBrush = new LinearGradientBrush(
                         rect,
-                        Color.FromArgb(20, 32, 64),
-                        Color.FromArgb(56, 128, 224),
-                        LinearGradientMode.ForwardDiagonal))
+                        Color.FromArgb(26, 14, 58),
+                        Color.FromArgb(255, 79, 163),
+                        LinearGradientMode.Vertical))
                     {
                         g.FillPath(bgBrush, bgPath);
                     }
 
                     g.SetClip(bgPath);
 
-                    // Glowing sun/moon circle
-                    float sunSize = size * 0.26f;
-                    RectangleF sunRect = new RectangleF(size * 0.58f, size * 0.18f, sunSize, sunSize);
+                    // Glowing anime sun/moon
+                    float sunSize = size * 0.42f;
+                    RectangleF sunRect = new RectangleF(size * 0.29f, size * 0.20f, sunSize, sunSize);
                     using (LinearGradientBrush sunBrush = new LinearGradientBrush(
                         sunRect,
-                        Color.FromArgb(255, 224, 130),
-                        Color.FromArgb(255, 148, 86),
+                        Color.FromArgb(255, 245, 190),
+                        Color.FromArgb(255, 130, 185),
                         LinearGradientMode.Vertical))
                     {
                         g.FillEllipse(sunBrush, sunRect);
                     }
 
-                    // Far mountain
-                    PointF[] farMountain = new PointF[]
+                    // 2D Mt. Fuji silhouette
+                    PointF[] fuji = new PointF[]
                     {
-                        new PointF(0, size * 0.78f),
-                        new PointF(size * 0.34f, size * 0.42f),
-                        new PointF(size * 0.68f, size * 0.78f),
-                        new PointF(size * 0.68f, size),
-                        new PointF(0, size)
+                        new PointF(-2f, size),
+                        new PointF(size * 0.36f, size * 0.50f),
+                        new PointF(size * 0.50f, size * 0.45f),
+                        new PointF(size * 0.64f, size * 0.50f),
+                        new PointF(size + 2f, size)
                     };
-                    using (SolidBrush farBrush = new SolidBrush(Color.FromArgb(220, 15, 23, 42)))
+                    using (SolidBrush fujiBrush = new SolidBrush(Color.FromArgb(255, 22, 16, 48)))
                     {
-                        g.FillPolygon(farBrush, farMountain);
+                        g.FillPolygon(fujiBrush, fuji);
                     }
 
-                    // Near mountain
-                    PointF[] nearMountain = new PointF[]
+                    // Crisp cel snow cap
+                    PointF[] snow = new PointF[]
                     {
-                        new PointF(size * 0.32f, size),
-                        new PointF(size * 0.68f, size * 0.50f),
-                        new PointF(size * 1.05f, size * 0.90f),
-                        new PointF(size * 1.05f, size)
+                        new PointF(size * 0.37f, size * 0.56f),
+                        new PointF(size * 0.45f, size * 0.47f),
+                        new PointF(size * 0.55f, size * 0.47f),
+                        new PointF(size * 0.63f, size * 0.56f),
+                        new PointF(size * 0.53f, size * 0.59f),
+                        new PointF(size * 0.47f, size * 0.54f)
                     };
-                    using (SolidBrush nearBrush = new SolidBrush(Color.FromArgb(245, 30, 58, 98)))
+                    using (SolidBrush snowBrush = new SolidBrush(Color.FromArgb(255, 255, 240, 252)))
                     {
-                        g.FillPolygon(nearBrush, nearMountain);
+                        g.FillPolygon(snowBrush, snow);
                     }
 
-                    // Subtle accent rim glow at bottom
-                    using (LinearGradientBrush rim = new LinearGradientBrush(
-                        new RectangleF(0, size * 0.75f, size, size * 0.25f),
-                        Color.FromArgb(0, 99, 179, 237),
-                        Color.FromArgb(140, 56, 189, 248),
-                        LinearGradientMode.Vertical))
+                    // Drifting sakura petals
+                    using (SolidBrush petal = new SolidBrush(Color.FromArgb(255, 255, 195, 230)))
                     {
-                        g.FillRectangle(rim, new RectangleF(0, size * 0.75f, size, size * 0.25f));
+                        g.FillEllipse(petal, size * 0.16f, size * 0.24f, size * 0.09f, size * 0.05f);
+                        g.FillEllipse(petal, size * 0.74f, size * 0.30f, size * 0.09f, size * 0.05f);
+                        g.FillEllipse(petal, size * 0.20f, size * 0.70f, size * 0.07f, size * 0.04f);
                     }
 
                     g.ResetClip();
 
-                    using (Pen borderPen = new Pen(Color.FromArgb(130, 180, 220, 255), Math.Max(1f, size * 0.03f)))
+                    // Thick crisp 2D sakura neon border
+                    using (Pen borderPen = new Pen(Color.FromArgb(255, 255, 120, 190), Math.Max(1.5f, size * 0.05f)))
                     {
                         g.DrawPath(borderPen, bgPath);
                     }

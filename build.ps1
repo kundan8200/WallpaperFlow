@@ -39,44 +39,52 @@ function New-IconPngBytes([int]$Size) {
 
     $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
         $rect,
-        [System.Drawing.Color]::FromArgb(20, 32, 64),
-        [System.Drawing.Color]::FromArgb(56, 128, 224),
-        [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal
+        [System.Drawing.Color]::FromArgb(26, 14, 58),
+        [System.Drawing.Color]::FromArgb(255, 79, 163),
+        [System.Drawing.Drawing2D.LinearGradientMode]::Vertical
     )
     $g.FillPath($bgBrush, $path)
     $g.SetClip($path)
 
-    $sunSize = $Size * 0.26
-    $sunRect = New-Object System.Drawing.RectangleF(($Size * 0.58), ($Size * 0.18), $sunSize, $sunSize)
+    $sunSize = $Size * 0.42
+    $sunRect = New-Object System.Drawing.RectangleF(($Size * 0.29), ($Size * 0.20), $sunSize, $sunSize)
     $sunBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
         $sunRect,
-        [System.Drawing.Color]::FromArgb(255, 224, 130),
-        [System.Drawing.Color]::FromArgb(255, 148, 86),
+        [System.Drawing.Color]::FromArgb(255, 245, 190),
+        [System.Drawing.Color]::FromArgb(255, 130, 185),
         [System.Drawing.Drawing2D.LinearGradientMode]::Vertical
     )
     $g.FillEllipse($sunBrush, $sunRect)
 
     $farPts = [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF(0, ($Size * 0.78))),
-        (New-Object System.Drawing.PointF(($Size * 0.34), ($Size * 0.42))),
-        (New-Object System.Drawing.PointF(($Size * 0.68), ($Size * 0.78))),
-        (New-Object System.Drawing.PointF(($Size * 0.68), $Size)),
-        (New-Object System.Drawing.PointF(0, $Size))
+        (New-Object System.Drawing.PointF(-4, $Size)),
+        (New-Object System.Drawing.PointF(($Size * 0.36), ($Size * 0.50))),
+        (New-Object System.Drawing.PointF(($Size * 0.50), ($Size * 0.45))),
+        (New-Object System.Drawing.PointF(($Size * 0.64), ($Size * 0.50))),
+        (New-Object System.Drawing.PointF(($Size + 4), $Size))
     )
-    $farBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(220, 15, 23, 42))
+    $farBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 22, 16, 48))
     $g.FillPolygon($farBrush, $farPts)
 
-    $nearPts = [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF(($Size * 0.32), $Size)),
-        (New-Object System.Drawing.PointF(($Size * 0.68), ($Size * 0.50))),
-        (New-Object System.Drawing.PointF(($Size * 1.05), ($Size * 0.90))),
-        (New-Object System.Drawing.PointF(($Size * 1.05), $Size))
+    $snowPts = [System.Drawing.PointF[]]@(
+        (New-Object System.Drawing.PointF(($Size * 0.37), ($Size * 0.56))),
+        (New-Object System.Drawing.PointF(($Size * 0.45), ($Size * 0.47))),
+        (New-Object System.Drawing.PointF(($Size * 0.55), ($Size * 0.47))),
+        (New-Object System.Drawing.PointF(($Size * 0.63), ($Size * 0.56))),
+        (New-Object System.Drawing.PointF(($Size * 0.53), ($Size * 0.59))),
+        (New-Object System.Drawing.PointF(($Size * 0.47), ($Size * 0.54)))
     )
-    $nearBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(245, 30, 58, 98))
-    $g.FillPolygon($nearBrush, $nearPts)
+    $nearBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 240, 252))
+    $g.FillPolygon($nearBrush, $snowPts)
+
+    $petalBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 195, 230))
+    $g.FillEllipse($petalBrush, ($Size * 0.16), ($Size * 0.24), ($Size * 0.08), ($Size * 0.05))
+    $g.FillEllipse($petalBrush, ($Size * 0.74), ($Size * 0.30), ($Size * 0.09), ($Size * 0.05))
+    $g.FillEllipse($petalBrush, ($Size * 0.20), ($Size * 0.70), ($Size * 0.07), ($Size * 0.04))
+    $petalBrush.Dispose()
 
     $g.ResetClip()
-    $borderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(140, 180, 220, 255), [Math]::Max(1.0, $Size * 0.03))
+    $borderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 255, 120, 190), [Math]::Max(2.0, $Size * 0.055))
     $g.DrawPath($borderPen, $path)
 
     $ms = New-Object System.IO.MemoryStream

@@ -10,12 +10,12 @@ namespace WallpaperFlow
 {
     public class SearchGalleryPanel : Panel
     {
-        private readonly Color _bgColor = Color.FromArgb(11, 17, 32);
-        private readonly Color _cardColor = Color.FromArgb(17, 26, 46);
-        private readonly Color _inputBg = Color.FromArgb(24, 35, 58);
-        private readonly Color _textPrimary = Color.FromArgb(241, 245, 249);
-        private readonly Color _textSecondary = Color.FromArgb(148, 163, 184);
-        private readonly Color _accent = Color.FromArgb(56, 189, 248);
+        private readonly Color _bgColor = Color.FromArgb(18, 14, 36);
+        private readonly Color _cardColor = Color.FromArgb(30, 23, 58);
+        private readonly Color _inputBg = Color.FromArgb(40, 31, 77);
+        private readonly Color _textPrimary = Color.FromArgb(255, 248, 254);
+        private readonly Color _textSecondary = Color.FromArgb(194, 184, 232);
+        private readonly Color _accent = Color.FromArgb(56, 232, 255);
 
         private readonly AppSettings _settings;
         private readonly WallpaperService _service;

@@ -1,13 +1,13 @@
 {
   "pc": {
-    "version": "2.0.0",
+    "version": "2.1.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.exe",
-    "notes": "Multi-website HQ music engine: Audius 320 kbps + Internet Archive Music (netlabels/open MP3s) + optional Jamendo API (600k+ original songs), with true quality badges!"
+    "notes": "2D Anime cel-shaded UI redesign! Neo-Tokyo twilight plum palette, sakura neon pink & cyan accents, thick 2D comic outlines with hard offset shadows, and brand new 2D Mt. Fuji + Sakura icon."
   },
   "android": {
-    "versionCode": 11,
-    "versionName": "2.0.0",
+    "versionCode": 12,
+    "versionName": "2.1.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.apk",
-    "notes": "Multi-website HQ music engine: Audius 320 kbps + Internet Archive Music (netlabels/open MP3s) + optional Jamendo API (600k+ original songs), with true quality badges!"
+    "notes": "2D Anime cel-shaded UI redesign! Neo-Tokyo twilight plum palette, sakura neon pink & cyan accents, thick 2D comic outlines with hard offset shadows, and brand new 2D Mt. Fuji + Sakura icon."
   }
 }

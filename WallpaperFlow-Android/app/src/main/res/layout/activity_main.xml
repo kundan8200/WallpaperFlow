@@ -39,7 +39,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="WallpaperFlow"
+                    android:text="★ WallpaperFlow"
                     android:textColor="@color/text_primary"
                     android:textSize="20sp"
                     android:textStyle="bold" />
@@ -47,9 +47,10 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Auto Wallpaper Changer"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                    android:text="✦ 2D Anime Edition • Wallpapers &amp; Music"
+                    android:textColor="@color/sakura"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
@@ -93,7 +94,7 @@
                 android:layout_height="38dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_chip_active"
-                android:text="Home"
+                android:text="✦ Home"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF"
                 android:textSize="12.5sp"
@@ -106,7 +107,7 @@
                 android:layout_weight="1.15"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_chip"
-                android:text="Wallpapers"
+                android:text="✦ Walls"
                 android:textAllCaps="false"
                 android:textColor="@color/text_primary"
                 android:textSize="12.5sp"

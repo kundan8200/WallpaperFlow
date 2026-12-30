@@ -11,14 +11,14 @@ namespace WallpaperFlow
 {
     public class MusicPlayerPanel : Panel
     {
-        private readonly System.Drawing.Color _bgColor = System.Drawing.Color.FromArgb(11, 17, 32);
-        private readonly System.Drawing.Color _cardColor = System.Drawing.Color.FromArgb(17, 26, 46);
-        private readonly System.Drawing.Color _rowColor = System.Drawing.Color.FromArgb(21, 32, 54);
-        private readonly System.Drawing.Color _inputBg = System.Drawing.Color.FromArgb(24, 35, 58);
-        private readonly System.Drawing.Color _textPrimary = System.Drawing.Color.FromArgb(241, 245, 249);
-        private readonly System.Drawing.Color _textSecondary = System.Drawing.Color.FromArgb(148, 163, 184);
-        private readonly System.Drawing.Color _spotifyGreen = System.Drawing.Color.FromArgb(29, 185, 84);
-        private readonly System.Drawing.Color _accent = System.Drawing.Color.FromArgb(56, 189, 248);
+        private readonly System.Drawing.Color _bgColor = System.Drawing.Color.FromArgb(18, 14, 36);
+        private readonly System.Drawing.Color _cardColor = System.Drawing.Color.FromArgb(30, 23, 58);
+        private readonly System.Drawing.Color _rowColor = System.Drawing.Color.FromArgb(36, 28, 70);
+        private readonly System.Drawing.Color _inputBg = System.Drawing.Color.FromArgb(40, 31, 77);
+        private readonly System.Drawing.Color _textPrimary = System.Drawing.Color.FromArgb(255, 248, 254);
+        private readonly System.Drawing.Color _textSecondary = System.Drawing.Color.FromArgb(194, 184, 232);
+        private readonly System.Drawing.Color _spotifyGreen = System.Drawing.Color.FromArgb(25, 195, 125);
+        private readonly System.Drawing.Color _accent = System.Drawing.Color.FromArgb(56, 232, 255);
 
         private readonly MusicTasteProfile _profile;
         private readonly MusicRecommender _recommender;

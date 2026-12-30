@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_dark">#0B1120</color>
-    <color name="card_bg">#111A2E</color>
-    <color name="card_border">#243454</color>
-    <color name="input_bg">#18233A</color>
-    <color name="accent">#38BDF8</color>
-    <color name="accent_dark">#0EA5E9</color>
-    <color name="success">#22C55E</color>
-    <color name="warning">#F59E0B</color>
-    <color name="fav_gold">#CA8A04</color>
-    <color name="text_primary">#F1F5F9</color>
-    <color name="text_secondary">#94A3B8</color>
+    <!-- 2D Anime Neo-Tokyo Twilight Palette -->
+    <color name="bg_dark">#120E24</color>
+    <color name="card_bg">#1E173A</color>
+    <color name="card_border">#6C58B8</color>
+    <color name="card_shadow">#090614</color>
+    <color name="input_bg">#281F4D</color>
+    <color name="accent">#38E8FF</color>
+    <color name="accent_dark">#FF4FA3</color>
+    <color name="sakura">#FF65B3</color>
+    <color name="mint">#38F5A0</color>
+    <color name="success">#38F5A0</color>
+    <color name="warning">#FFD166</color>
+    <color name="fav_gold">#FFD166</color>
+    <color name="text_primary">#FFF8FE</color>
+    <color name="text_secondary">#C2B8E8</color>
 </resources>
