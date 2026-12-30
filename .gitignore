@@ -1,0 +1,36 @@
+# Compiled binaries (attach these to GitHub Releases instead of committing)
+*.exe
+*.apk
+*.idsig
+*.ap_
+*.dex
+*.class
+*.jar
+
+# Android signing keystores — NEVER commit private keys!
+*.keystore
+*.jks
+local.properties
+
+# Local build/tool caches & temp files
+.tools/
+build/
+**/build/
+*.tmp
+*.log
+wallpaperflow_selftest.txt
+
+# User settings & downloaded media
+settings.json
+music_taste.json
+Wallpapers/
+AudioCache/
+Updates/
+
+# IDE & OS metadata
+.idea/
+.vscode/
+.gradle/
+Thumbs.db
+Desktop.ini
+.DS_Store

@@ -1,0 +1,13 @@
+{
+  "pc": {
+    "version": "1.5.0",
+    "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.exe",
+    "notes": "In-place online updater, downloads for music and wallpapers, and cached audio playback fix."
+  },
+  "android": {
+    "versionCode": 6,
+    "versionName": "1.5.0",
+    "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.apk",
+    "notes": "In-place online APK updater, downloads for music and wallpapers, and cached audio playback fix."
+  }
+}

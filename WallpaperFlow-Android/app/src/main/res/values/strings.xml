@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WallpaperFlow</string>
+    <string name="channel_name">Wallpaper Rotation</string>
+    <string name="channel_desc">Shows status when WallpaperFlow runs in the background</string>
+    <string name="updates_channel_name">Wallpaper Changes</string>
+    <string name="updates_channel_desc">Optional notifications when a new wallpaper is applied</string>
+</resources>

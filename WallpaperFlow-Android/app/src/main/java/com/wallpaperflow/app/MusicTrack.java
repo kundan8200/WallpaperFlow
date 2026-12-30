@@ -1,0 +1,67 @@
+package com.wallpaperflow.app;
+
+import org.json.JSONObject;
+import java.net.URLEncoder;
+
+public class MusicTrack {
+    public String id = "";
+    public String title = "Unknown Track";
+    public String artist = "Unknown Artist";
+    public String album = "";
+    public String language = "Other"; // Hindi, English, Punjabi, Other
+    public String streamUrl = "";
+    public String artworkUrl = "";
+    public int durationSeconds = 0;
+    public String source = "Local";
+    public boolean isPreview = false;
+    public boolean isLocal = false;
+
+    public String getBadgeText() {
+        if (isLocal) return "LOCAL • FULL";
+        if (isPreview) return "30s PREVIEW";
+        return "FULL • AD-FREE";
+    }
+
+    public String getSpotifySearchUrl() {
+        try {
+            return "https://open.spotify.com/search/" + URLEncoder.encode((title + " " + artist).trim(), "UTF-8");
+        } catch (Exception e) {
+            return "https://open.spotify.com/";
+        }
+    }
+
+    public JSONObject toJson() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("id", id);
+            o.put("title", title);
+            o.put("artist", artist);
+            o.put("album", album);
+            o.put("language", language);
+            o.put("streamUrl", streamUrl);
+            o.put("artworkUrl", artworkUrl);
+            o.put("durationSeconds", durationSeconds);
+            o.put("source", source);
+            o.put("isPreview", isPreview);
+            o.put("isLocal", isLocal);
+        } catch (Exception ignored) {}
+        return o;
+    }
+
+    public static MusicTrack fromJson(JSONObject o) {
+        if (o == null) return null;
+        MusicTrack t = new MusicTrack();
+        t.id = o.optString("id", "");
+        t.title = o.optString("title", "Unknown Track");
+        t.artist = o.optString("artist", "Unknown Artist");
+        t.album = o.optString("album", "");
+        t.language = o.optString("language", "Other");
+        t.streamUrl = o.optString("streamUrl", "");
+        t.artworkUrl = o.optString("artworkUrl", "");
+        t.durationSeconds = o.optInt("durationSeconds", 0);
+        t.source = o.optString("source", "Online");
+        t.isPreview = o.optBoolean("isPreview", false);
+        t.isLocal = o.optBoolean("isLocal", false);
+        return t;
+    }
+}
