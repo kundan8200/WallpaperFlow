@@ -328,19 +328,21 @@ public class MusicUiController {
         new Thread(new Runnable() {
             @Override
             public void run() {
+                String corrected = "";
                 List<MusicTrack> tracks = new ArrayList<>();
                 if (filter.equalsIgnoreCase("Liked")) {
                     tracks.addAll(recommender.getLikedTracks());
+                    if (!query.isEmpty()) MusicSources.rankByFuzzyRelevance(tracks, query, query);
                 } else if (filter.equalsIgnoreCase("Local")) {
                     tracks.addAll(sources.loadLocalAudio(activity));
                     if (!query.isEmpty()) {
-                        String q = query.toLowerCase();
                         List<MusicTrack> filtered = new ArrayList<>();
                         for (MusicTrack t : tracks) {
-                            if (t.title.toLowerCase().contains(q) || t.artist.toLowerCase().contains(q)) {
+                            if (MusicSources.computeRelevanceScore(t, query) >= 24.0) {
                                 filtered.add(t);
                             }
                         }
+                        MusicSources.rankByFuzzyRelevance(filtered, query, query);
                         tracks = filtered;
                     } else if (!cat.id.equals("all")) {
                         List<MusicTrack> moodMatches = new ArrayList<>();
@@ -352,16 +354,22 @@ public class MusicUiController {
                 } else {
                     List<MusicTrack> local = sources.loadLocalAudio(activity);
                     for (MusicTrack lt : local) {
-                        boolean langOk = filter.equalsIgnoreCase("All") || lt.language.equalsIgnoreCase(filter);
-                        boolean moodOk = cat.id.equals("all") || (lt.mood != null && lt.mood.equalsIgnoreCase(cat.displayName));
-                        boolean qOk = query.isEmpty() || lt.title.toLowerCase().contains(query.toLowerCase())
-                                || lt.artist.toLowerCase().contains(query.toLowerCase());
+                        boolean langOk = !query.isEmpty() || filter.equalsIgnoreCase("All") || lt.language.equalsIgnoreCase(filter);
+                        boolean moodOk = !query.isEmpty() || cat.id.equals("all") || (lt.mood != null && lt.mood.equalsIgnoreCase(cat.displayName));
+                        boolean qOk = query.isEmpty() || MusicSources.computeRelevanceScore(lt, query) >= 26.0;
                         if (langOk && moodOk && qOk) tracks.add(lt);
                     }
                     tracks.addAll(sources.searchOnline(query, filter, catId));
-                    tracks = recommender.rankTracks(tracks, currentTrack);
+                    corrected = sources.getLastCorrectedQuery();
+                    if (!query.isEmpty()) {
+                        String target = (corrected != null && !corrected.isEmpty()) ? corrected : query;
+                        MusicSources.rankByFuzzyRelevance(tracks, query, target);
+                    } else {
+                        tracks = recommender.rankTracks(tracks, currentTrack);
+                    }
                 }
 
+                final String finalCorrected = corrected;
                 final List<MusicTrack> finalTracks = tracks;
                 activity.runOnUiThread(new Runnable() {
                     @Override
@@ -374,11 +382,17 @@ public class MusicUiController {
                         if (finalTracks.isEmpty()) {
                             tvStatus.setText(filter.equals("Local")
                                     ? "No MP3/M4A files found on phone (allow Audio permission if prompted)."
-                                    : "No tracks found — try another category or search.");
+                                    : "No tracks found — try another keyword or category.");
                             return;
                         }
                         int count = Math.min(finalTracks.size(), 25);
-                        tvStatus.setText("Showing " + count + " full songs (" + filter + " • " + cat.displayName + ") • Ad-free");
+                        if (!query.isEmpty() && finalCorrected != null && !finalCorrected.isEmpty()) {
+                            tvStatus.setText("Showing " + count + " songs matching \"" + finalCorrected + "\" (from \"" + query + "\")");
+                        } else if (!query.isEmpty()) {
+                            tvStatus.setText("Showing " + count + " full songs for \"" + query + "\" • Best matches first");
+                        } else {
+                            tvStatus.setText("Showing " + count + " full songs (" + filter + " • " + cat.displayName + ") • Ad-free");
+                        }
                         for (int i = 0; i < count; i++) {
                             addTrackRow(finalTracks.get(i), token);
                         }

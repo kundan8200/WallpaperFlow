@@ -13,12 +13,15 @@ namespace WallpaperFlow
     // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
     public class MusicSources
     {
-        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/1.6";
+        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/1.8";
         private const int MinFullTrackSeconds = 60;
         private const int MaxFullTrackSeconds = 900;
 
+        public string LastCorrectedQuery { get; private set; }
+
         public MusicSources()
         {
+            LastCorrectedQuery = string.Empty;
             try
             {
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
@@ -29,6 +32,7 @@ namespace WallpaperFlow
 
         public List<MusicTrack> SearchOnline(string query, string language, string categoryId)
         {
+            LastCorrectedQuery = string.Empty;
             List<MusicTrack> combined = new List<MusicTrack>();
             string lang = string.IsNullOrEmpty(language) ? "All" : language;
             string trimmed = (query ?? string.Empty).Trim();
@@ -38,8 +42,57 @@ namespace WallpaperFlow
             {
                 if (!string.IsNullOrEmpty(trimmed))
                 {
-                    string q = BuildQuery(trimmed, lang);
-                    combined.AddRange(SearchAudius(q, lang, cat.Id, 25));
+                    // Multi-pass smart fuzzy search (NO artificial "hindi"/"punjabi" suffix!)
+                    // 1. Direct query on Audius
+                    combined.AddRange(SearchAudius(trimmed, lang, cat.Id, 16));
+
+                    // 2. Spell-correction & related artist hints (metadata only — ZERO 30s previews added!)
+                    List<string> hints = FetchSpellAndRelatedHints(trimmed, lang);
+                    string primaryCorrected = string.Empty;
+                    int hintCalls = 0;
+                    foreach (string hint in hints)
+                    {
+                        if (hintCalls >= 3) break;
+                        if (string.IsNullOrEmpty(hint)) continue;
+                        if (string.Equals(hint, trimmed, StringComparison.OrdinalIgnoreCase)) continue;
+
+                        if (string.IsNullOrEmpty(primaryCorrected))
+                        {
+                            primaryCorrected = hint;
+                        }
+                        combined.AddRange(SearchAudius(hint, lang, cat.Id, 12));
+                        hintCalls++;
+                    }
+
+                    if (!string.IsNullOrEmpty(primaryCorrected) &&
+                        FuzzySimilarity(primaryCorrected, trimmed) < 0.92)
+                    {
+                        LastCorrectedQuery = primaryCorrected;
+                    }
+
+                    // 3. Fallback: try individual longest keyword if still sparse
+                    if (combined.Count < 4)
+                    {
+                        string[] words = trimmed.Split(new char[] { ' ', '-', '_' }, StringSplitOptions.RemoveEmptyEntries);
+                        string longest = string.Empty;
+                        foreach (string w in words)
+                        {
+                            if (w.Length > longest.Length) longest = w;
+                        }
+                        if (!string.IsNullOrEmpty(longest) && longest.Length >= 3)
+                        {
+                            combined.AddRange(SearchAudius(longest, lang, cat.Id, 14));
+                        }
+                    }
+
+                    // 4. Final fallback: never return an empty screen if Audius is reachable
+                    if (combined.Count == 0)
+                    {
+                        string broader = string.Equals(lang, "Hindi", StringComparison.OrdinalIgnoreCase) ? "hindi song"
+                            : string.Equals(lang, "Punjabi", StringComparison.OrdinalIgnoreCase) ? "punjabi song"
+                            : "english pop song";
+                        combined.AddRange(SearchAudius(broader, lang, cat.Id, 12));
+                    }
                 }
                 else if (cat.Id == "all" && string.Equals(lang, "All", StringComparison.OrdinalIgnoreCase))
                 {
@@ -65,7 +118,6 @@ namespace WallpaperFlow
                     if (string.IsNullOrEmpty(catQuery)) catQuery = BuildQuery(string.Empty, lang);
                     combined.AddRange(SearchAudius(catQuery, lang, cat.Id, 22));
 
-                    // Fallback to broader category query if language+category had few short-duration hits
                     if (combined.Count < 4 && !string.IsNullOrEmpty(cat.AllQuery))
                     {
                         combined.AddRange(SearchAudius(cat.AllQuery, lang, cat.Id, 14));
@@ -94,7 +146,198 @@ namespace WallpaperFlow
                     unique.Add(t);
                 }
             }
+
+            if (!string.IsNullOrEmpty(trimmed))
+            {
+                string rankTarget = !string.IsNullOrEmpty(LastCorrectedQuery) ? LastCorrectedQuery : trimmed;
+                RankByFuzzyRelevance(unique, trimmed, rankTarget);
+            }
+
             return unique;
+        }
+
+        // Uses iTunes Search strictly as a read-only spell-correction & related-artist hint lookup.
+        // Zero 30s previews are ever added to the playable track list.
+        private List<string> FetchSpellAndRelatedHints(string rawQuery, string language)
+        {
+            List<string> hints = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                string encoded = Uri.EscapeDataString(rawQuery);
+                string country = (string.Equals(language, "English", StringComparison.OrdinalIgnoreCase)) ? "US" : "IN";
+                string url = string.Format("https://itunes.apple.com/search?term={0}&media=music&entity=song&country={1}&limit=5", encoded, country);
+                string json = HttpGetString(url, 7000);
+                if (string.IsNullOrEmpty(json)) return hints;
+
+                Dictionary<string, object> root = ParseJsonObject(json);
+                if (root == null || !root.ContainsKey("results")) return hints;
+                ArrayList results = root["results"] as ArrayList;
+                if (results == null) return hints;
+
+                string primaryArtist = string.Empty;
+                foreach (object obj in results)
+                {
+                    Dictionary<string, object> item = obj as Dictionary<string, object>;
+                    if (item == null) continue;
+                    string trackName = StripParenthetical(GetString(item, "trackName"));
+                    string artistName = GetString(item, "artistName");
+                    int ampIdx = artistName.IndexOfAny(new char[] { ',', '&' });
+                    string mainArtist = ampIdx > 0 ? artistName.Substring(0, ampIdx).Trim() : artistName.Trim();
+
+                    if (!string.IsNullOrEmpty(trackName) && seen.Add(trackName))
+                    {
+                        hints.Add(trackName);
+                    }
+                    if (string.IsNullOrEmpty(primaryArtist) && !string.IsNullOrEmpty(mainArtist))
+                    {
+                        primaryArtist = mainArtist;
+                    }
+                    if (hints.Count >= 2) break;
+                }
+
+                if (!string.IsNullOrEmpty(primaryArtist))
+                {
+                    if (hints.Count > 0)
+                    {
+                        string combo = hints[0] + " " + primaryArtist;
+                        if (seen.Add(combo)) hints.Insert(1, combo);
+                    }
+                    if (seen.Add(primaryArtist)) hints.Add(primaryArtist);
+                }
+            }
+            catch { }
+            return hints;
+        }
+
+        private static string StripParenthetical(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return string.Empty;
+            int idx = s.IndexOf('(');
+            if (idx > 2) s = s.Substring(0, idx);
+            int br = s.IndexOf('[');
+            if (br > 2) s = s.Substring(0, br);
+            return s.Trim();
+        }
+
+        public static void RankByFuzzyRelevance(List<MusicTrack> tracks, string rawQuery, string correctedQuery)
+        {
+            if (tracks == null || tracks.Count <= 1) return;
+            Dictionary<string, double> scores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (MusicTrack t in tracks)
+            {
+                if (t == null || scores.ContainsKey(t.Id)) continue;
+                double s1 = ComputeRelevanceScore(t, rawQuery);
+                double s2 = string.IsNullOrEmpty(correctedQuery) ? 0 : ComputeRelevanceScore(t, correctedQuery);
+                scores[t.Id] = Math.Max(s1, s2 * 0.98);
+            }
+            tracks.Sort((a, b) =>
+            {
+                double sa = (a != null && scores.ContainsKey(a.Id)) ? scores[a.Id] : 0;
+                double sb = (b != null && scores.ContainsKey(b.Id)) ? scores[b.Id] : 0;
+                return sb.CompareTo(sa);
+            });
+        }
+
+        public static double ComputeRelevanceScore(MusicTrack t, string query)
+        {
+            if (t == null || string.IsNullOrEmpty(query)) return 0;
+            string q = NormalizeForMatch(query);
+            string title = NormalizeForMatch(t.Title);
+            string artist = NormalizeForMatch(t.Artist);
+            string combined = (title + " " + artist).Trim();
+
+            double score = 0;
+            if (title == q) score += 100;
+            else if (title.StartsWith(q)) score += 70;
+            else if (title.Contains(q)) score += 55;
+            else if (combined.Contains(q)) score += 40;
+
+            string[] qTokens = q.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            string[] tTokens = combined.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (qTokens.Length > 0 && tTokens.Length > 0)
+            {
+                double tokenSum = 0;
+                foreach (string qt in qTokens)
+                {
+                    double bestTok = 0;
+                    foreach (string tt in tTokens)
+                    {
+                        if (tt == qt) { bestTok = 1.0; break; }
+                        if (tt.StartsWith(qt) || qt.StartsWith(tt)) bestTok = Math.Max(bestTok, 0.85);
+                        else bestTok = Math.Max(bestTok, FuzzySimilarity(qt, tt));
+                    }
+                    tokenSum += bestTok;
+                }
+                score += (tokenSum / qTokens.Length) * 45.0;
+            }
+
+            score += FuzzySimilarity(q, title) * 20.0;
+            return score;
+        }
+
+        public static double FuzzySimilarity(string a, string b)
+        {
+            string s1 = NormalizeForMatch(a);
+            string s2 = NormalizeForMatch(b);
+            if (s1.Length == 0 || s2.Length == 0) return 0;
+            if (s1 == s2) return 1.0;
+            int maxLen = Math.Max(s1.Length, s2.Length);
+            if (maxLen > 48)
+            {
+                s1 = s1.Length > 48 ? s1.Substring(0, 48) : s1;
+                s2 = s2.Length > 48 ? s2.Substring(0, 48) : s2;
+                maxLen = Math.Max(s1.Length, s2.Length);
+            }
+            int dist = LevenshteinDistance(s1, s2);
+            return Math.Max(0.0, 1.0 - ((double)dist / maxLen));
+        }
+
+        private static string NormalizeForMatch(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return string.Empty;
+            StringBuilder sb = new StringBuilder(s.Length);
+            bool lastSpace = true;
+            foreach (char ch in s.ToLowerInvariant())
+            {
+                if (char.IsLetterOrDigit(ch))
+                {
+                    sb.Append(ch);
+                    lastSpace = false;
+                }
+                else if (!lastSpace)
+                {
+                    sb.Append(' ');
+                    lastSpace = true;
+                }
+            }
+            return sb.ToString().Trim();
+        }
+
+        private static int LevenshteinDistance(string s, string t)
+        {
+            int n = s.Length;
+            int m = t.Length;
+            int[] prev = new int[m + 1];
+            int[] curr = new int[m + 1];
+            for (int j = 0; j <= m; j++) prev[j] = j;
+            for (int i = 1; i <= n; i++)
+            {
+                curr[0] = i;
+                char sc = s[i - 1];
+                for (int j = 1; j <= m; j++)
+                {
+                    int cost = (sc == t[j - 1]) ? 0 : 1;
+                    int del = prev[j] + 1;
+                    int ins = curr[j - 1] + 1;
+                    int sub = prev[j - 1] + cost;
+                    curr[j] = Math.Min(Math.Min(del, ins), sub);
+                }
+                int[] tmp = prev;
+                prev = curr;
+                curr = tmp;
+            }
+            return prev[m];
         }
 
         public List<MusicTrack> LoadLocalLibrary(List<string> folders)

@@ -23,11 +23,18 @@ import java.util.Set;
 // 1. Phone MediaStore local MP3/M4A/FLAC songs (100% full-length offline)
 // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
 public class MusicSources {
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/1.6";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/1.8";
     private static final int MIN_FULL_SECONDS = 60;
     private static final int MAX_FULL_SECONDS = 900;
 
+    private volatile String lastCorrectedQuery = "";
+
+    public String getLastCorrectedQuery() {
+        return lastCorrectedQuery;
+    }
+
     public List<MusicTrack> searchOnline(String query, String language, String categoryId) {
+        lastCorrectedQuery = "";
         List<MusicTrack> combined = new ArrayList<>();
         String lang = (language == null || language.isEmpty()) ? "All" : language;
         String trimmed = query != null ? query.trim() : "";
@@ -35,15 +42,50 @@ public class MusicSources {
 
         try {
             if (!trimmed.isEmpty()) {
-                String q = buildQuery(trimmed, lang);
-                combined.addAll(searchAudius(q, lang, cat.id, 25));
+                // Multi-pass fuzzy search (NO artificial "hindi"/"punjabi" suffix!)
+                // 1. Direct query on Audius
+                combined.addAll(searchAudius(trimmed, lang, cat.id, 16));
+
+                // 2. Spell-correction & related-artist hints (metadata ONLY — ZERO 30s previews added!)
+                List<String> hints = fetchSpellAndRelatedHints(trimmed, lang);
+                String primaryCorrected = "";
+                int hintCalls = 0;
+                for (String hint : hints) {
+                    if (hintCalls >= 3) break;
+                    if (hint == null || hint.isEmpty() || hint.equalsIgnoreCase(trimmed)) continue;
+                    if (primaryCorrected.isEmpty()) primaryCorrected = hint;
+                    combined.addAll(searchAudius(hint, lang, cat.id, 12));
+                    hintCalls++;
+                }
+
+                if (!primaryCorrected.isEmpty() && fuzzySimilarity(primaryCorrected, trimmed) < 0.92) {
+                    lastCorrectedQuery = primaryCorrected;
+                }
+
+                // 3. Longest keyword fallback if still sparse
+                if (combined.size() < 4) {
+                    String[] words = trimmed.split("[\\s\\-_]+");
+                    String longest = "";
+                    for (String w : words) {
+                        if (w.length() > longest.length()) longest = w;
+                    }
+                    if (longest.length() >= 3) {
+                        combined.addAll(searchAudius(longest, lang, cat.id, 14));
+                    }
+                }
+
+                // 4. Final fallback so search never shows an empty list
+                if (combined.isEmpty()) {
+                    String broader = lang.equalsIgnoreCase("Hindi") ? "hindi song"
+                            : lang.equalsIgnoreCase("Punjabi") ? "punjabi song"
+                            : "english pop song";
+                    combined.addAll(searchAudius(broader, lang, cat.id, 12));
+                }
             } else if (cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
-                // Balanced full-length mix across Hindi, Punjabi & Trending English/Global
                 combined.addAll(searchAudius("hindi song", "Hindi", "all", 10));
                 combined.addAll(searchAudius("punjabi song", "Punjabi", "all", 10));
                 combined.addAll(fetchAudiusTrending(10));
             } else if (!cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
-                // Automatically blend Hindi + Punjabi + Global full-length songs for the chosen category!
                 combined.addAll(searchAudius(cat.hindiQuery, "Hindi", cat.id, 9));
                 combined.addAll(searchAudius(cat.punjabiQuery, "Punjabi", cat.id, 9));
                 combined.addAll(searchAudius(cat.englishQuery, "English", cat.id, 9));
@@ -75,7 +117,169 @@ public class MusicSources {
                 unique.add(t);
             }
         }
+
+        if (!trimmed.isEmpty()) {
+            String target = !lastCorrectedQuery.isEmpty() ? lastCorrectedQuery : trimmed;
+            rankByFuzzyRelevance(unique, trimmed, target);
+        }
+
         return unique;
+    }
+
+    // Uses iTunes Search strictly as a read-only spell-correction & related-artist hint lookup.
+    // ZERO 30-second previews are ever added to the playable track list.
+    private List<String> fetchSpellAndRelatedHints(String rawQuery, String language) {
+        List<String> hints = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        try {
+            String encoded = URLEncoder.encode(rawQuery, "UTF-8");
+            String country = "English".equalsIgnoreCase(language) ? "US" : "IN";
+            String url = "https://itunes.apple.com/search?term=" + encoded + "&media=music&entity=song&country=" + country + "&limit=5";
+            String json = httpGetString(url, 7000);
+            if (json == null || json.isEmpty()) return hints;
+
+            JSONObject root = new JSONObject(json);
+            JSONArray results = root.optJSONArray("results");
+            if (results == null) return hints;
+
+            String primaryArtist = "";
+            for (int i = 0; i < results.length(); i++) {
+                JSONObject item = results.optJSONObject(i);
+                if (item == null) continue;
+                String trackName = stripParenthetical(item.optString("trackName", ""));
+                String artistName = item.optString("artistName", "");
+                String mainArtist = artistName.split("[,&]")[0].trim();
+
+                if (!trackName.isEmpty() && seen.add(trackName.toLowerCase())) {
+                    hints.add(trackName);
+                }
+                if (primaryArtist.isEmpty() && !mainArtist.isEmpty()) {
+                    primaryArtist = mainArtist;
+                }
+                if (hints.size() >= 2) break;
+            }
+
+            if (!primaryArtist.isEmpty()) {
+                if (!hints.isEmpty()) {
+                    String combo = hints.get(0) + " " + primaryArtist;
+                    if (seen.add(combo.toLowerCase())) hints.add(1, combo);
+                }
+                if (seen.add(primaryArtist.toLowerCase())) hints.add(primaryArtist);
+            }
+        } catch (Exception ignored) {}
+        return hints;
+    }
+
+    private static String stripParenthetical(String s) {
+        if (s == null || s.isEmpty()) return "";
+        int p = s.indexOf('(');
+        if (p > 2) s = s.substring(0, p);
+        int b = s.indexOf('[');
+        if (b > 2) s = s.substring(0, b);
+        return s.trim();
+    }
+
+    public static void rankByFuzzyRelevance(List<MusicTrack> tracks, final String rawQuery, final String correctedQuery) {
+        if (tracks == null || tracks.size() <= 1) return;
+        final java.util.Map<String, Double> scores = new java.util.HashMap<>();
+        for (MusicTrack t : tracks) {
+            if (t == null || scores.containsKey(t.id)) continue;
+            double s1 = computeRelevanceScore(t, rawQuery);
+            double s2 = (correctedQuery != null && !correctedQuery.isEmpty()) ? computeRelevanceScore(t, correctedQuery) : 0.0;
+            scores.put(t.id, Math.max(s1, s2 * 0.98));
+        }
+        java.util.Collections.sort(tracks, new java.util.Comparator<MusicTrack>() {
+            @Override
+            public int compare(MusicTrack a, MusicTrack b) {
+                double sa = (a != null && scores.containsKey(a.id)) ? scores.get(a.id) : 0.0;
+                double sb = (b != null && scores.containsKey(b.id)) ? scores.get(b.id) : 0.0;
+                return Double.compare(sb, sa);
+            }
+        });
+    }
+
+    public static double computeRelevanceScore(MusicTrack t, String query) {
+        if (t == null || query == null || query.isEmpty()) return 0.0;
+        String q = normalizeForMatch(query);
+        String title = normalizeForMatch(t.title);
+        String artist = normalizeForMatch(t.artist);
+        String combined = (title + " " + artist).trim();
+
+        double score = 0.0;
+        if (title.equals(q)) score += 100.0;
+        else if (title.startsWith(q)) score += 70.0;
+        else if (title.contains(q)) score += 55.0;
+        else if (combined.contains(q)) score += 40.0;
+
+        String[] qTokens = q.split("\\s+");
+        String[] tTokens = combined.split("\\s+");
+        if (qTokens.length > 0 && tTokens.length > 0) {
+            double sum = 0.0;
+            for (String qt : qTokens) {
+                double best = 0.0;
+                for (String tt : tTokens) {
+                    if (tt.equals(qt)) { best = 1.0; break; }
+                    if (tt.startsWith(qt) || qt.startsWith(tt)) best = Math.max(best, 0.85);
+                    else best = Math.max(best, fuzzySimilarity(qt, tt));
+                }
+                sum += best;
+            }
+            score += (sum / qTokens.length) * 45.0;
+        }
+        score += fuzzySimilarity(q, title) * 20.0;
+        return score;
+    }
+
+    public static double fuzzySimilarity(String a, String b) {
+        String s1 = normalizeForMatch(a);
+        String s2 = normalizeForMatch(b);
+        if (s1.isEmpty() || s2.isEmpty()) return 0.0;
+        if (s1.equals(s2)) return 1.0;
+        if (s1.length() > 48) s1 = s1.substring(0, 48);
+        if (s2.length() > 48) s2 = s2.substring(0, 48);
+        int maxLen = Math.max(s1.length(), s2.length());
+        int dist = levenshtein(s1, s2);
+        return Math.max(0.0, 1.0 - ((double) dist / maxLen));
+    }
+
+    private static String normalizeForMatch(String s) {
+        if (s == null || s.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder(s.length());
+        boolean lastSpace = true;
+        for (int i = 0; i < s.length(); i++) {
+            char ch = Character.toLowerCase(s.charAt(i));
+            if (Character.isLetterOrDigit(ch)) {
+                sb.append(ch);
+                lastSpace = false;
+            } else if (!lastSpace) {
+                sb.append(' ');
+                lastSpace = true;
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    private static int levenshtein(String s, String t) {
+        int n = s.length();
+        int m = t.length();
+        int[] prev = new int[m + 1];
+        int[] curr = new int[m + 1];
+        for (int j = 0; j <= m; j++) prev[j] = j;
+        for (int i = 1; i <= n; i++) {
+            curr[0] = i;
+            char sc = s.charAt(i - 1);
+            for (int j = 1; j <= m; j++) {
+                int cost = (sc == t.charAt(j - 1)) ? 0 : 1;
+                int del = prev[j] + 1;
+                int ins = curr[j - 1] + 1;
+                int sub = prev[j - 1] + cost;
+                curr[j] = Math.min(Math.min(del, ins), sub);
+            }
+            int[] tmp = prev;
+            prev = curr;
+            curr = tmp;
+        }
+        return prev[m];
     }
 
     public List<MusicTrack> loadLocalAudio(Context context) {

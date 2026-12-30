@@ -517,18 +517,22 @@ namespace WallpaperFlow
             ThreadPool.QueueUserWorkItem(state =>
             {
                 List<MusicTrack> tracks = new List<MusicTrack>();
+                string corrected = string.Empty;
                 if (string.Equals(filter, "Liked", StringComparison.OrdinalIgnoreCase))
                 {
                     tracks = new List<MusicTrack>(_profile.LikedTracksCache);
+                    if (!string.IsNullOrEmpty(query))
+                    {
+                        MusicSources.RankByFuzzyRelevance(tracks, query, query);
+                    }
                 }
                 else if (string.Equals(filter, "Local", StringComparison.OrdinalIgnoreCase))
                 {
                     tracks = _sources.LoadLocalLibrary(_profile.LocalFolders);
                     if (!string.IsNullOrEmpty(query))
                     {
-                        tracks = tracks.FindAll(t =>
-                            (t.Title != null && t.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
-                            (t.Artist != null && t.Artist.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0));
+                        tracks = tracks.FindAll(t => MusicSources.ComputeRelevanceScore(t, query) >= 24.0);
+                        MusicSources.RankByFuzzyRelevance(tracks, query, query);
                     }
                     else if (cat.Id != "all")
                     {
@@ -539,17 +543,18 @@ namespace WallpaperFlow
                 }
                 else
                 {
-                    // Blend local matching tracks + full-length Audius category tracks
+                    // Blend local matching tracks + full-length fuzzy-matched online tracks
                     List<MusicTrack> local = _sources.LoadLocalLibrary(_profile.LocalFolders);
                     foreach (MusicTrack lt in local)
                     {
-                        bool langMatch = string.Equals(filter, "All", StringComparison.OrdinalIgnoreCase) ||
+                        bool langMatch = !string.IsNullOrEmpty(query) ||
+                                         string.Equals(filter, "All", StringComparison.OrdinalIgnoreCase) ||
                                          string.Equals(lt.Language, filter, StringComparison.OrdinalIgnoreCase);
-                        bool moodMatch = cat.Id == "all" ||
+                        bool moodMatch = !string.IsNullOrEmpty(query) ||
+                                         cat.Id == "all" ||
                                          (!string.IsNullOrEmpty(lt.Mood) && string.Equals(lt.Mood, cat.DisplayName, StringComparison.OrdinalIgnoreCase));
                         bool queryMatch = string.IsNullOrEmpty(query) ||
-                                          (lt.Title != null && lt.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
-                                          (lt.Artist != null && lt.Artist.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                                          MusicSources.ComputeRelevanceScore(lt, query) >= 26.0;
 
                         if (langMatch && moodMatch && queryMatch)
                         {
@@ -558,8 +563,18 @@ namespace WallpaperFlow
                     }
 
                     List<MusicTrack> online = _sources.SearchOnline(query, filter, catId);
+                    corrected = _sources.LastCorrectedQuery;
                     tracks.AddRange(online);
-                    tracks = _recommender.RankTracks(tracks, _currentTrack);
+
+                    if (!string.IsNullOrEmpty(query))
+                    {
+                        string rankTarget = !string.IsNullOrEmpty(corrected) ? corrected : query;
+                        MusicSources.RankByFuzzyRelevance(tracks, query, rankTarget);
+                    }
+                    else
+                    {
+                        tracks = _recommender.RankTracks(tracks, _currentTrack);
+                    }
                 }
 
                 SafeInvoke(() =>
@@ -571,12 +586,23 @@ namespace WallpaperFlow
                     {
                         _lblStatus.Text = string.Equals(filter, "Local", StringComparison.OrdinalIgnoreCase)
                             ? "No audio files found yet — click '+ Add Music Folder' to import your MP3/M4A songs."
-                            : "No tracks found — try another category or search.";
+                            : "No tracks found — try another keyword or category.";
                         return;
                     }
 
                     int showCount = Math.Min(tracks.Count, 30);
-                    _lblStatus.Text = string.Format("Showing {0} full-length songs ({1} • {2}) • Full timeline • Zero ads.", showCount, filter, cat.DisplayName);
+                    if (!string.IsNullOrEmpty(query) && !string.IsNullOrEmpty(corrected))
+                    {
+                        _lblStatus.Text = string.Format("Showing {0} full songs matching \"{1}\" (from \"{2}\") • Related included!", showCount, corrected, query);
+                    }
+                    else if (!string.IsNullOrEmpty(query))
+                    {
+                        _lblStatus.Text = string.Format("Showing {0} full songs for \"{1}\" • Best matches first • Zero ads.", showCount, query);
+                    }
+                    else
+                    {
+                        _lblStatus.Text = string.Format("Showing {0} full-length songs ({1} • {2}) • Full timeline • Zero ads.", showCount, filter, cat.DisplayName);
+                    }
                     for (int i = 0; i < showCount; i++)
                     {
                         AddTrackRow(tracks[i], token);
