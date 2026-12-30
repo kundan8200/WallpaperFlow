@@ -59,13 +59,16 @@ public class MusicUiController {
     private Button btnRepeat;
     private EditText etSearch;
     private LinearLayout filterRow;
+    private LinearLayout categoryRow;
     private LinearLayout trackList;
 
     private final List<Button> filterBtns = new ArrayList<>();
+    private final List<Button> categoryBtns = new ArrayList<>();
     private final List<MusicTrack> currentPool = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
     private MusicTrack currentTrack;
     private String activeFilter = "All";
+    private String activeCategoryId = "all";
 
     private final Runnable progressTicker = new Runnable() {
         @Override
@@ -92,6 +95,7 @@ public class MusicUiController {
         this.recommender = new MusicRecommender(activity);
         bindViews();
         buildFilters();
+        buildCategories();
         setupListeners();
         updateRadioAndRepeatUi();
     }
@@ -143,6 +147,7 @@ public class MusicUiController {
         btnRepeat = activity.findViewById(R.id.btnMusicRepeat);
         etSearch = activity.findViewById(R.id.etMusicSearch);
         filterRow = activity.findViewById(R.id.musicFilterRow);
+        categoryRow = activity.findViewById(R.id.musicCategoryRow);
         trackList = activity.findViewById(R.id.musicTrackList);
     }
 
@@ -182,6 +187,45 @@ public class MusicUiController {
         for (Button b : filterBtns) {
             boolean active = activeFilter.equalsIgnoreCase((String) b.getTag());
             b.setBackgroundResource(active ? R.drawable.bg_chip_spotify : R.drawable.bg_chip);
+        }
+    }
+
+    private void buildCategories() {
+        if (categoryRow == null) return;
+        categoryRow.removeAllViews();
+        categoryBtns.clear();
+        float d = activity.getResources().getDisplayMetrics().density;
+        for (final MusicCategory cat : MusicCategory.getAll()) {
+            Button b = new Button(activity);
+            b.setText(cat.displayName);
+            b.setTag(cat.id);
+            b.setAllCaps(false);
+            b.setTextSize(11.5f);
+            b.setTextColor(activity.getResources().getColor(R.color.text_primary));
+            b.setPadding((int) (13 * d), 0, (int) (13 * d), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, (int) (32 * d));
+            lp.setMarginEnd((int) (6 * d));
+            b.setLayoutParams(lp);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    activeCategoryId = cat.id;
+                    etSearch.setText("");
+                    highlightCategories();
+                    loadLibrary(activeFilter, "");
+                }
+            });
+            categoryRow.addView(b);
+            categoryBtns.add(b);
+        }
+        highlightCategories();
+    }
+
+    private void highlightCategories() {
+        for (Button b : categoryBtns) {
+            boolean active = activeCategoryId.equalsIgnoreCase((String) b.getTag());
+            b.setBackgroundResource(active ? R.drawable.bg_chip_active : R.drawable.bg_chip);
         }
     }
 
@@ -275,9 +319,11 @@ public class MusicUiController {
 
     private void loadLibrary(final String filter, final String query) {
         final int token = searchToken.incrementAndGet();
+        final String catId = activeCategoryId;
+        final MusicCategory cat = MusicCategory.findById(catId);
         trackList.removeAllViews();
         progressBar.setVisibility(View.VISIBLE);
-        tvStatus.setText("Loading " + filter + " songs...");
+        tvStatus.setText("Loading " + filter + " • " + cat.displayName + " songs...");
 
         new Thread(new Runnable() {
             @Override
@@ -296,18 +342,23 @@ public class MusicUiController {
                             }
                         }
                         tracks = filtered;
+                    } else if (!cat.id.equals("all")) {
+                        List<MusicTrack> moodMatches = new ArrayList<>();
+                        for (MusicTrack t : tracks) {
+                            if (t.mood != null && t.mood.equalsIgnoreCase(cat.displayName)) moodMatches.add(t);
+                        }
+                        if (!moodMatches.isEmpty()) tracks = moodMatches;
                     }
                 } else {
                     List<MusicTrack> local = sources.loadLocalAudio(activity);
                     for (MusicTrack lt : local) {
-                        if (filter.equalsIgnoreCase("All") || lt.language.equalsIgnoreCase(filter)) {
-                            if (query.isEmpty() || lt.title.toLowerCase().contains(query.toLowerCase())
-                                    || lt.artist.toLowerCase().contains(query.toLowerCase())) {
-                                tracks.add(lt);
-                            }
-                        }
+                        boolean langOk = filter.equalsIgnoreCase("All") || lt.language.equalsIgnoreCase(filter);
+                        boolean moodOk = cat.id.equals("all") || (lt.mood != null && lt.mood.equalsIgnoreCase(cat.displayName));
+                        boolean qOk = query.isEmpty() || lt.title.toLowerCase().contains(query.toLowerCase())
+                                || lt.artist.toLowerCase().contains(query.toLowerCase());
+                        if (langOk && moodOk && qOk) tracks.add(lt);
                     }
-                    tracks.addAll(sources.searchOnline(query, filter));
+                    tracks.addAll(sources.searchOnline(query, filter, catId));
                     tracks = recommender.rankTracks(tracks, currentTrack);
                 }
 
@@ -323,11 +374,11 @@ public class MusicUiController {
                         if (finalTracks.isEmpty()) {
                             tvStatus.setText(filter.equals("Local")
                                     ? "No MP3/M4A files found on phone (allow Audio permission if prompted)."
-                                    : "No tracks found — try another search.");
+                                    : "No tracks found — try another category or search.");
                             return;
                         }
                         int count = Math.min(finalTracks.size(), 25);
-                        tvStatus.setText("Showing " + count + " full-length songs (" + filter + ") • Full timeline • Ad-free");
+                        tvStatus.setText("Showing " + count + " full songs (" + filter + " • " + cat.displayName + ") • Ad-free");
                         for (int i = 0; i < count; i++) {
                             addTrackRow(finalTracks.get(i), token);
                         }

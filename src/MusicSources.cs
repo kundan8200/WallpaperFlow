@@ -27,33 +27,55 @@ namespace WallpaperFlow
             catch { }
         }
 
-        public List<MusicTrack> SearchOnline(string query, string language)
+        public List<MusicTrack> SearchOnline(string query, string language, string categoryId)
         {
             List<MusicTrack> combined = new List<MusicTrack>();
             string lang = string.IsNullOrEmpty(language) ? "All" : language;
             string trimmed = (query ?? string.Empty).Trim();
+            MusicCategory cat = MusicCategory.FindById(categoryId);
 
             try
             {
-                if (string.IsNullOrEmpty(trimmed) && string.Equals(lang, "All", StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrEmpty(trimmed))
                 {
-                    // Rich full-length mix across Hindi, Punjabi, and Trending English/Global
-                    combined.AddRange(SearchAudius("hindi song", "Hindi", 10));
-                    combined.AddRange(SearchAudius("punjabi song", "Punjabi", 10));
+                    string q = BuildQuery(trimmed, lang);
+                    combined.AddRange(SearchAudius(q, lang, cat.Id, 25));
+                }
+                else if (cat.Id == "all" && string.Equals(lang, "All", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Balanced full-length mix across Hindi, Punjabi, and Trending English/Global
+                    combined.AddRange(SearchAudius("hindi song", "Hindi", "all", 10));
+                    combined.AddRange(SearchAudius("punjabi song", "Punjabi", "all", 10));
                     combined.AddRange(FetchAudiusTrending(10));
+                }
+                else if (cat.Id != "all" && string.Equals(lang, "All", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Blend Hindi + Punjabi + Global tracks automatically for the selected category!
+                    combined.AddRange(SearchAudius(cat.HindiQuery, "Hindi", cat.Id, 9));
+                    combined.AddRange(SearchAudius(cat.PunjabiQuery, "Punjabi", cat.Id, 9));
+                    combined.AddRange(SearchAudius(cat.EnglishQuery, "English", cat.Id, 9));
+                    if (combined.Count < 6 && !string.IsNullOrEmpty(cat.AllQuery))
+                    {
+                        combined.AddRange(SearchAudius(cat.AllQuery, "English", cat.Id, 12));
+                    }
                 }
                 else
                 {
-                    string effectiveQuery = BuildQuery(trimmed, lang);
-                    combined.AddRange(SearchAudius(effectiveQuery, lang, 25));
+                    string catQuery = cat.GetQueryForLanguage(lang);
+                    if (string.IsNullOrEmpty(catQuery)) catQuery = BuildQuery(string.Empty, lang);
+                    combined.AddRange(SearchAudius(catQuery, lang, cat.Id, 22));
 
-                    // Fallback to broader language search if specific query returned very few full tracks
+                    // Fallback to broader category query if language+category had few short-duration hits
+                    if (combined.Count < 4 && !string.IsNullOrEmpty(cat.AllQuery))
+                    {
+                        combined.AddRange(SearchAudius(cat.AllQuery, lang, cat.Id, 14));
+                    }
                     if (combined.Count < 4)
                     {
                         string broader = string.Equals(lang, "Hindi", StringComparison.OrdinalIgnoreCase) ? "hindi song"
                             : string.Equals(lang, "Punjabi", StringComparison.OrdinalIgnoreCase) ? "punjabi song"
                             : "english pop song";
-                        combined.AddRange(SearchAudius(broader, lang, 12));
+                        combined.AddRange(SearchAudius(broader, lang, cat.Id, 12));
                     }
                 }
             }
@@ -111,6 +133,7 @@ namespace WallpaperFlow
                         }
 
                         string detectedLang = GuessLanguage(file + " " + title + " " + artist, "Other");
+                        string detectedMood = MusicCategory.GuessMood(file + " " + title + " " + artist, "all");
 
                         tracks.Add(new MusicTrack
                         {
@@ -119,6 +142,7 @@ namespace WallpaperFlow
                             Artist = artist,
                             Album = new DirectoryInfo(Path.GetDirectoryName(file)).Name,
                             Language = detectedLang,
+                            Mood = detectedMood,
                             StreamUrl = file,
                             ArtworkUrl = string.Empty,
                             DurationSeconds = 0,
@@ -135,16 +159,16 @@ namespace WallpaperFlow
 
         private List<MusicTrack> FetchAudiusTrending(int maxCount)
         {
-            return FetchAudiusEndpoint("/v1/tracks/trending?app_name=WallpaperFlow", "English", maxCount);
+            return FetchAudiusEndpoint("/v1/tracks/trending?app_name=WallpaperFlow", "English", "all", maxCount);
         }
 
-        private List<MusicTrack> SearchAudius(string query, string defaultLanguage, int maxCount)
+        private List<MusicTrack> SearchAudius(string query, string defaultLanguage, string categoryId, int maxCount)
         {
             string encoded = Uri.EscapeDataString(query);
-            return FetchAudiusEndpoint("/v1/tracks/search?query=" + encoded + "&app_name=WallpaperFlow", defaultLanguage, maxCount);
+            return FetchAudiusEndpoint("/v1/tracks/search?query=" + encoded + "&app_name=WallpaperFlow", defaultLanguage, categoryId, maxCount);
         }
 
-        private List<MusicTrack> FetchAudiusEndpoint(string relativePath, string defaultLanguage, int maxCount)
+        private List<MusicTrack> FetchAudiusEndpoint(string relativePath, string defaultLanguage, string categoryId, int maxCount)
         {
             List<MusicTrack> list = new List<MusicTrack>();
             string[] hosts = new string[]
@@ -213,6 +237,7 @@ namespace WallpaperFlow
                 }
 
                 string lang = GuessLanguage(title + " " + artist, defaultLanguage == "All" ? "English" : defaultLanguage);
+                string mood = MusicCategory.GuessMood(title + " " + artist + " " + GetString(item, "genre"), categoryId);
 
                 list.Add(new MusicTrack
                 {
@@ -221,6 +246,7 @@ namespace WallpaperFlow
                     Artist = CleanText(artist),
                     Album = GetString(item, "genre"),
                     Language = lang,
+                    Mood = mood,
                     StreamUrl = activeHost + "/v1/tracks/" + Uri.EscapeDataString(id) + "/stream?app_name=WallpaperFlow",
                     ArtworkUrl = artwork,
                     DurationSeconds = dur,
@@ -501,6 +527,9 @@ namespace WallpaperFlow
         {
             if (string.IsNullOrEmpty(s)) return string.Empty;
             s = s.Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&amp;", "&");
+            int underCount = 0;
+            for (int i = 0; i < s.Length; i++) if (s[i] == '_') underCount++;
+            if (underCount >= 3) s = s.Replace('_', ' ');
             s = s.Replace("\r", " ").Replace("\n", " ").Trim();
             while (s.Contains("  ")) s = s.Replace("  ", " ");
             if (s.Length > 70) s = s.Substring(0, 67) + "...";

@@ -27,25 +27,41 @@ public class MusicSources {
     private static final int MIN_FULL_SECONDS = 60;
     private static final int MAX_FULL_SECONDS = 900;
 
-    public List<MusicTrack> searchOnline(String query, String language) {
+    public List<MusicTrack> searchOnline(String query, String language, String categoryId) {
         List<MusicTrack> combined = new ArrayList<>();
         String lang = (language == null || language.isEmpty()) ? "All" : language;
         String trimmed = query != null ? query.trim() : "";
+        MusicCategory cat = MusicCategory.findById(categoryId);
 
         try {
-            if (trimmed.isEmpty() && lang.equalsIgnoreCase("All")) {
-                // Balanced full-length mix across Hindi, Punjabi & Trending English/Global
-                combined.addAll(searchAudius("hindi song", "Hindi", 10));
-                combined.addAll(searchAudius("punjabi song", "Punjabi", 10));
-                combined.addAll(fetchAudiusTrending(10));
-            } else {
+            if (!trimmed.isEmpty()) {
                 String q = buildQuery(trimmed, lang);
-                combined.addAll(searchAudius(q, lang, 25));
+                combined.addAll(searchAudius(q, lang, cat.id, 25));
+            } else if (cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
+                // Balanced full-length mix across Hindi, Punjabi & Trending English/Global
+                combined.addAll(searchAudius("hindi song", "Hindi", "all", 10));
+                combined.addAll(searchAudius("punjabi song", "Punjabi", "all", 10));
+                combined.addAll(fetchAudiusTrending(10));
+            } else if (!cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
+                // Automatically blend Hindi + Punjabi + Global full-length songs for the chosen category!
+                combined.addAll(searchAudius(cat.hindiQuery, "Hindi", cat.id, 9));
+                combined.addAll(searchAudius(cat.punjabiQuery, "Punjabi", cat.id, 9));
+                combined.addAll(searchAudius(cat.englishQuery, "English", cat.id, 9));
+                if (combined.size() < 6 && !cat.allQuery.isEmpty()) {
+                    combined.addAll(searchAudius(cat.allQuery, "English", cat.id, 12));
+                }
+            } else {
+                String catQuery = cat.getQueryForLanguage(lang);
+                if (catQuery == null || catQuery.isEmpty()) catQuery = buildQuery("", lang);
+                combined.addAll(searchAudius(catQuery, lang, cat.id, 22));
+                if (combined.size() < 4 && !cat.allQuery.isEmpty()) {
+                    combined.addAll(searchAudius(cat.allQuery, lang, cat.id, 14));
+                }
                 if (combined.size() < 4) {
                     String broader = lang.equalsIgnoreCase("Hindi") ? "hindi song"
                             : lang.equalsIgnoreCase("Punjabi") ? "punjabi song"
                             : "english pop song";
-                    combined.addAll(searchAudius(broader, lang, 12));
+                    combined.addAll(searchAudius(broader, lang, cat.id, 12));
                 }
             }
         } catch (Exception ignored) {}
@@ -98,6 +114,7 @@ public class MusicSources {
                             ? data
                             : Uri.withAppendedPath(uri, String.valueOf(id)).toString();
                     t.language = guessLanguage((data != null ? data : "") + " " + t.title + " " + t.artist, "Other");
+                    t.mood = MusicCategory.guessMood((data != null ? data : "") + " " + t.title + " " + t.artist, "all");
                     t.source = "Local";
                     t.isLocal = true;
                     t.isPreview = false;
@@ -111,15 +128,15 @@ public class MusicSources {
     }
 
     private List<MusicTrack> fetchAudiusTrending(int maxCount) throws Exception {
-        return fetchAudiusEndpoint("/v1/tracks/trending?app_name=WallpaperFlow", "English", maxCount);
+        return fetchAudiusEndpoint("/v1/tracks/trending?app_name=WallpaperFlow", "English", "all", maxCount);
     }
 
-    private List<MusicTrack> searchAudius(String query, String defaultLang, int maxCount) throws Exception {
+    private List<MusicTrack> searchAudius(String query, String defaultLang, String categoryId, int maxCount) throws Exception {
         String encoded = URLEncoder.encode(query, "UTF-8");
-        return fetchAudiusEndpoint("/v1/tracks/search?query=" + encoded + "&app_name=WallpaperFlow", defaultLang, maxCount);
+        return fetchAudiusEndpoint("/v1/tracks/search?query=" + encoded + "&app_name=WallpaperFlow", defaultLang, categoryId, maxCount);
     }
 
-    private List<MusicTrack> fetchAudiusEndpoint(String relativePath, String defaultLang, int maxCount) throws Exception {
+    private List<MusicTrack> fetchAudiusEndpoint(String relativePath, String defaultLang, String categoryId, int maxCount) throws Exception {
         List<MusicTrack> list = new ArrayList<>();
         String[] hosts = new String[]{"https://api.audius.co", "https://discoveryprovider.audius.co"};
         String json = null;
@@ -170,6 +187,7 @@ public class MusicSources {
             t.artist = cleanText(artist);
             t.album = item.optString("genre", "");
             t.language = guessLanguage(title + " " + artist, defaultLang.equals("All") ? "English" : defaultLang);
+            t.mood = MusicCategory.guessMood(title + " " + artist + " " + item.optString("genre", ""), categoryId);
             t.streamUrl = activeHost + "/v1/tracks/" + URLEncoder.encode(id, "UTF-8") + "/stream?app_name=WallpaperFlow";
             t.artworkUrl = art;
             t.durationSeconds = dur;
@@ -404,6 +422,9 @@ public class MusicSources {
     private static String cleanText(String s) {
         if (s == null) return "";
         s = s.replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
+        int under = 0;
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '_') under++;
+        if (under >= 3) s = s.replace('_', ' ');
         s = s.replace('\r', ' ').replace('\n', ' ').trim();
         while (s.contains("  ")) s = s.replace("  ", " ");
         if (s.length() > 64) s = s.substring(0, 61) + "...";

@@ -12,6 +12,7 @@ namespace WallpaperFlow
         public string Artist { get; set; }
         public string Album { get; set; }
         public string Language { get; set; }   // Hindi, English, Punjabi, Other
+        public string Mood { get; set; }       // All, Party, Workout, Sad, Romantic, Lo-fi, etc.
         public string StreamUrl { get; set; }
         public string ArtworkUrl { get; set; }
         public int DurationSeconds { get; set; }

@@ -9,6 +9,7 @@ public class MusicTrack {
     public String artist = "Unknown Artist";
     public String album = "";
     public String language = "Other"; // Hindi, English, Punjabi, Other
+    public String mood = "Mix";
     public String streamUrl = "";
     public String artworkUrl = "";
     public int durationSeconds = 0;

@@ -1,13 +1,13 @@
 {
   "pc": {
-    "version": "1.6.0",
+    "version": "1.7.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.exe",
-    "notes": "Full-length ad-free music playback only (removed 30-second previews), full song duration badges, and cleaner titles."
+    "notes": "Added 12 music mood & genre categories (Party, Workout, Romantic, Sad, Lo-fi, DJ/Remix, Chill, Bhangra, Retro 90s, Hip-Hop, Devotional) with automatic full-length song matching."
   },
   "android": {
-    "versionCode": 7,
-    "versionName": "1.6.0",
+    "versionCode": 8,
+    "versionName": "1.7.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.apk",
-    "notes": "Full-length ad-free music playback only (removed 30-second previews), full song duration badges, and cleaner titles."
+    "notes": "Added 12 music mood & genre categories (Party, Workout, Romantic, Sad, Lo-fi, DJ/Remix, Chill, Bhangra, Retro 90s, Hip-Hop, Devotional) with automatic full-length song matching."
   }
 }

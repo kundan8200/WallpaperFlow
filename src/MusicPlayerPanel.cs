@@ -30,6 +30,7 @@ namespace WallpaperFlow
         private RoundedButton _btnSearch;
         private RoundedButton _btnAddFolder;
         private readonly List<RoundedButton> _filterButtons = new List<RoundedButton>();
+        private readonly List<RoundedButton> _categoryButtons = new List<RoundedButton>();
         private FlowLayoutPanel _trackListPanel;
         private Label _lblStatus;
 
@@ -50,6 +51,7 @@ namespace WallpaperFlow
         private RoundedButton _btnDownloadNow;
 
         private string _activeFilter = "All";
+        private string _activeCategoryId = "all";
         private List<MusicTrack> _currentPool = new List<MusicTrack>();
         private readonly List<MusicTrack> _playHistory = new List<MusicTrack>();
         private readonly List<Image> _loadedArt = new List<Image>();
@@ -106,10 +108,10 @@ namespace WallpaperFlow
 
         private void BuildUi()
         {
-            // Top Search + Filter Card
+            // Top Search + Language + Mood Categories Card
             RoundedPanel topCard = new RoundedPanel();
             topCard.Location = new Point(0, 0);
-            topCard.Size = new Size(821, 96);
+            topCard.Size = new Size(821, 134);
             topCard.CornerRadius = 12;
             topCard.FillColor = _cardColor;
             Controls.Add(topCard);
@@ -184,20 +186,53 @@ namespace WallpaperFlow
             adFreeBadge.TextAlign = ContentAlignment.MiddleRight;
             topCard.Controls.Add(adFreeBadge);
 
+            // Mood / Genre Categories Row
+            FlowLayoutPanel catRow = new FlowLayoutPanel();
+            catRow.Location = new Point(12, 88);
+            catRow.Size = new Size(797, 38);
+            catRow.BackColor = _cardColor;
+            catRow.WrapContents = false;
+            catRow.AutoScroll = true;
+            topCard.Controls.Add(catRow);
+
+            foreach (MusicCategory cat in MusicCategory.GetAll())
+            {
+                MusicCategory captured = cat;
+                RoundedButton cBtn = new RoundedButton();
+                cBtn.Text = cat.DisplayName;
+                cBtn.Tag = cat.Id;
+                cBtn.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
+                int cw = Math.Max(56, TextRenderer.MeasureText(cat.DisplayName, cBtn.Font).Width + 16);
+                cBtn.Size = new Size(cw, 26);
+                cBtn.CornerRadius = 7;
+                cBtn.Margin = new Padding(0, 2, 5, 0);
+                cBtn.ActiveColor = _accent;
+                cBtn.Click += (s, e) =>
+                {
+                    _activeCategoryId = captured.Id;
+                    _txtSearch.Text = string.Empty;
+                    HighlightCategoryChips();
+                    LoadLibraryForFilter(_activeFilter, string.Empty);
+                };
+                catRow.Controls.Add(cBtn);
+                _categoryButtons.Add(cBtn);
+            }
+            HighlightCategoryChips();
+
             // Status strip
             _lblStatus = new Label();
-            _lblStatus.Text = "Search Hindi, English & Punjabi songs or add your own MP3 folder for full-length offline play.";
+            _lblStatus.Text = "Pick a mood category (Party, Workout, Romantic, Sad, Lo-fi...) — matching full songs load automatically!";
             _lblStatus.ForeColor = _textSecondary;
             _lblStatus.Font = new Font("Segoe UI", 8.5f, FontStyle.Regular);
-            _lblStatus.Location = new Point(4, 102);
+            _lblStatus.Location = new Point(4, 140);
             _lblStatus.Size = new Size(810, 20);
             _lblStatus.AutoEllipsis = true;
             Controls.Add(_lblStatus);
 
             // Scrollable track list
             _trackListPanel = new FlowLayoutPanel();
-            _trackListPanel.Location = new Point(0, 125);
-            _trackListPanel.Size = new Size(821, 326);
+            _trackListPanel.Location = new Point(0, 162);
+            _trackListPanel.Size = new Size(821, 290);
             _trackListPanel.BackColor = _bgColor;
             _trackListPanel.FlowDirection = FlowDirection.TopDown;
             _trackListPanel.WrapContents = false;
@@ -415,6 +450,16 @@ namespace WallpaperFlow
             }
         }
 
+        private void HighlightCategoryChips()
+        {
+            foreach (RoundedButton btn in _categoryButtons)
+            {
+                string id = btn.Tag as string;
+                btn.IsActive = string.Equals(id, _activeCategoryId, StringComparison.OrdinalIgnoreCase);
+                btn.Invalidate();
+            }
+        }
+
         private void UpdateRepeatButton()
         {
             if (_profile.RepeatMode == 2)
@@ -464,8 +509,10 @@ namespace WallpaperFlow
         private void LoadLibraryForFilter(string filter, string query)
         {
             int token = Interlocked.Increment(ref _searchToken);
+            string catId = _activeCategoryId;
+            MusicCategory cat = MusicCategory.FindById(catId);
             ClearTrackRows();
-            _lblStatus.Text = string.Format("Loading {0} library...", filter);
+            _lblStatus.Text = string.Format("Loading {0} • {1} full-length songs...", filter, cat.DisplayName);
 
             ThreadPool.QueueUserWorkItem(state =>
             {
@@ -483,26 +530,34 @@ namespace WallpaperFlow
                             (t.Title != null && t.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
                             (t.Artist != null && t.Artist.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0));
                     }
+                    else if (cat.Id != "all")
+                    {
+                        List<MusicTrack> moodMatches = tracks.FindAll(t =>
+                            !string.IsNullOrEmpty(t.Mood) && string.Equals(t.Mood, cat.DisplayName, StringComparison.OrdinalIgnoreCase));
+                        if (moodMatches.Count > 0) tracks = moodMatches;
+                    }
                 }
                 else
                 {
-                    // Blend local matching tracks + legal online full/preview tracks
+                    // Blend local matching tracks + full-length Audius category tracks
                     List<MusicTrack> local = _sources.LoadLocalLibrary(_profile.LocalFolders);
                     foreach (MusicTrack lt in local)
                     {
-                        if (string.Equals(filter, "All", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(lt.Language, filter, StringComparison.OrdinalIgnoreCase))
+                        bool langMatch = string.Equals(filter, "All", StringComparison.OrdinalIgnoreCase) ||
+                                         string.Equals(lt.Language, filter, StringComparison.OrdinalIgnoreCase);
+                        bool moodMatch = cat.Id == "all" ||
+                                         (!string.IsNullOrEmpty(lt.Mood) && string.Equals(lt.Mood, cat.DisplayName, StringComparison.OrdinalIgnoreCase));
+                        bool queryMatch = string.IsNullOrEmpty(query) ||
+                                          (lt.Title != null && lt.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                                          (lt.Artist != null && lt.Artist.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+
+                        if (langMatch && moodMatch && queryMatch)
                         {
-                            if (string.IsNullOrEmpty(query) ||
-                                (lt.Title != null && lt.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
-                                (lt.Artist != null && lt.Artist.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0))
-                            {
-                                tracks.Add(lt);
-                            }
+                            tracks.Add(lt);
                         }
                     }
 
-                    List<MusicTrack> online = _sources.SearchOnline(query, filter);
+                    List<MusicTrack> online = _sources.SearchOnline(query, filter, catId);
                     tracks.AddRange(online);
                     tracks = _recommender.RankTracks(tracks, _currentTrack);
                 }
@@ -516,12 +571,12 @@ namespace WallpaperFlow
                     {
                         _lblStatus.Text = string.Equals(filter, "Local", StringComparison.OrdinalIgnoreCase)
                             ? "No audio files found yet — click '+ Add Music Folder' to import your MP3/M4A songs."
-                            : "No tracks found — try another search or add your own MP3 folder.";
+                            : "No tracks found — try another category or search.";
                         return;
                     }
 
                     int showCount = Math.Min(tracks.Count, 30);
-                    _lblStatus.Text = string.Format("Showing {0} full-length songs ({1}) • Full timeline • Zero ads • Smart Radio.", showCount, filter);
+                    _lblStatus.Text = string.Format("Showing {0} full-length songs ({1} • {2}) • Full timeline • Zero ads.", showCount, filter, cat.DisplayName);
                     for (int i = 0; i < showCount; i++)
                     {
                         AddTrackRow(tracks[i], token);
