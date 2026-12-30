@@ -23,7 +23,7 @@ import java.util.Set;
 // 1. Phone MediaStore local MP3/M4A/FLAC songs (100% full-length offline)
 // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
 public class MusicSources {
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/2.2";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/2.3";
     private static final int MIN_FULL_SECONDS = 60;
     private static final int MAX_FULL_SECONDS = 900;
 
@@ -325,17 +325,29 @@ public class MusicSources {
         try {
             ContentResolver cr = context.getContentResolver();
             Uri uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-            String[] proj = new String[]{
-                    MediaStore.Audio.Media._ID,
-                    MediaStore.Audio.Media.TITLE,
-                    MediaStore.Audio.Media.ARTIST,
-                    MediaStore.Audio.Media.ALBUM,
-                    MediaStore.Audio.Media.DURATION,
-                    MediaStore.Audio.Media.DATA
-            };
-            String sel = MediaStore.Audio.Media.IS_MUSIC + "!=0";
+            List<String> projList = new ArrayList<>();
+            projList.add(MediaStore.Audio.Media._ID);
+            projList.add(MediaStore.Audio.Media.TITLE);
+            projList.add(MediaStore.Audio.Media.ARTIST);
+            projList.add(MediaStore.Audio.Media.ALBUM);
+            projList.add(MediaStore.Audio.Media.DURATION);
+            projList.add(MediaStore.Audio.Media.DATA);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                projList.add(MediaStore.Audio.Media.RELATIVE_PATH);
+            }
+            String[] proj = projList.toArray(new String[0]);
+
+            // Exclude ringtones, alarms, notifications, and podcasts at query level
+            String sel = MediaStore.Audio.Media.IS_MUSIC + "!=0"
+                    + " AND " + MediaStore.Audio.Media.IS_RINGTONE + "=0"
+                    + " AND " + MediaStore.Audio.Media.IS_ALARM + "=0"
+                    + " AND " + MediaStore.Audio.Media.IS_NOTIFICATION + "=0";
             Cursor c = cr.query(uri, proj, sel, null, MediaStore.Audio.Media.DATE_ADDED + " DESC");
             if (c != null) {
+                int relIdx = -1;
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    relIdx = c.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH);
+                }
                 int count = 0;
                 while (c.moveToNext() && count < 250) {
                     long id = c.getLong(0);
@@ -344,8 +356,15 @@ public class MusicSources {
                     String album = c.getString(3);
                     long durMs = c.getLong(4);
                     String data = c.getString(5);
+                    String relPath = (relIdx >= 0) ? c.getString(relIdx) : "";
 
-                    if (durMs < 15000) continue; // Skip short ringtones/alerts
+                    if (durMs < 30000) continue; // Skip short alerts/voice clips
+
+                    // Strictly block call recordings, voice memos, and recorder folders!
+                    if (isCallRecordingOrVoiceMemo(data, relPath, title, album)) {
+                        continue;
+                    }
+
                     MusicTrack t = new MusicTrack();
                     t.id = "local:" + id;
                     t.title = (title != null && !title.isEmpty()) ? title : "Audio Track";
@@ -367,6 +386,57 @@ public class MusicSources {
             }
         } catch (Exception ignored) {}
         return list;
+    }
+
+    public static boolean isCallRecordingOrVoiceMemo(String fullPath, String relPath, String title, String album) {
+        String p = ((fullPath != null ? fullPath : "") + " " + (relPath != null ? relPath : "")).toLowerCase().replace('\\', '/');
+        String meta = ((title != null ? title : "") + " " + (album != null ? album : "")).toLowerCase();
+        String combined = p + " " + meta;
+
+        // Block known call recording & voice recorder directories/apps across Samsung, Xiaomi, OnePlus, Realme, Oppo, Vivo, etc.
+        String[] blockedPaths = new String[]{
+                "/call", "call_rec", "callrec", "call rec", "call-rec", "callrecording", "call_recording",
+                "record/call", "records/call", "recordings/call", "call log", "calllog",
+                "sound_recorder", "soundrecorder", "sound recorder",
+                "voice_recorder", "voicerecorder", "voice recorder",
+                "voice_memo", "voicememo", "voice memo", "voicenotes", "voice notes",
+                "miui/sound_recorder", "recordings/", "/record/", "/recorder/",
+                "cubeacr", "cube_acr", "acr/", "callu", "truecaller",
+                "whatsapp voice", "whatsapp audio", "ptt-", "audiorecord", "phone_record", "telephony"
+        };
+        for (String bp : blockedPaths) {
+            if (p.contains(bp)) return true;
+        }
+
+        // Block filenames/albums typical of call recordings & voice notes
+        String[] blockedMeta = new String[]{
+                "call recording", "call_recording", "call record", "call_rec",
+                "voice recording", "voice memo", "sound recorder", "auto call", "incoming call", "outgoing call"
+        };
+        for (String bm : blockedMeta) {
+            if (combined.contains(bm)) return true;
+        }
+
+        // Block phone-number-based filenames (e.g. "+919876543210_...", "9876543210-2026...")
+        String t = (title != null ? title : "").trim();
+        if (t.matches(".*(\\+\\d{1,3}[\\s\\-]?)?\\d{8,13}.*")) {
+            // Allow normal 4-digit years (like 2024/2026); block 8+ consecutive digits typical of phone numbers / timestamps
+            if (t.toLowerCase().contains("call") || t.toLowerCase().contains("rec") || t.matches("^\\+?\\d[\\d\\s\\-_()]{7,}.*")) {
+                return true;
+            }
+        }
+        String fileLower = "";
+        if (fullPath != null && !fullPath.isEmpty()) {
+            int slash = Math.max(fullPath.lastIndexOf('/'), fullPath.lastIndexOf('\\'));
+            fileLower = (slash >= 0 ? fullPath.substring(slash + 1) : fullPath).toLowerCase();
+        }
+        if (fileLower.startsWith("call_") || fileLower.startsWith("call-") || fileLower.startsWith("call ")
+                || fileLower.startsWith("rec_") || fileLower.startsWith("recording_") || fileLower.startsWith("ptt-")
+                || fileLower.startsWith("cr_") || fileLower.matches("^\\+?\\d{8,}.*")) {
+            return true;
+        }
+
+        return false;
     }
 
     // Internet Archive Music (collection: audio_music OR netlabels) — full-length legal MP3s

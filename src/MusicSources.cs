@@ -13,7 +13,7 @@ namespace WallpaperFlow
     // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
     public class MusicSources
     {
-        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/2.2";
+        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/2.3";
         private const int MinFullTrackSeconds = 60;
         private const int MaxFullTrackSeconds = 900;
 
@@ -407,6 +407,7 @@ namespace WallpaperFlow
                             if (ext == allowed) { supported = true; break; }
                         }
                         if (!supported || !seenPaths.Add(file)) continue;
+                        if (IsCallRecordingOrVoiceMemo(file)) continue;
 
                         string fileName = Path.GetFileNameWithoutExtension(file);
                         string artist = "Local Library";
@@ -444,6 +445,36 @@ namespace WallpaperFlow
         }
 
         // Internet Archive Music (collection: audio_music OR netlabels) — full-length legal MP3s
+        private static bool IsCallRecordingOrVoiceMemo(string fullPath)
+        {
+            if (string.IsNullOrEmpty(fullPath)) return false;
+            string p = fullPath.ToLowerInvariant().Replace('\\', '/');
+            string fileName = Path.GetFileName(fullPath).ToLowerInvariant();
+
+            string[] blockedPaths = new string[]
+            {
+                "/call", "call_rec", "callrec", "call rec", "call-rec", "callrecording", "call_recording",
+                "record/call", "records/call", "recordings/call", "call log", "calllog",
+                "sound_recorder", "soundrecorder", "sound recorder",
+                "voice_recorder", "voicerecorder", "voice recorder",
+                "voice_memo", "voicememo", "voice memo", "voicenotes", "voice notes",
+                "cubeacr", "cube_acr", "truecaller", "whatsapp voice", "whatsapp audio",
+                "phone_record", "telephony", "/recordings/", "/recorder/"
+            };
+            foreach (string bp in blockedPaths)
+            {
+                if (p.Contains(bp)) return true;
+            }
+
+            if (fileName.StartsWith("call_") || fileName.StartsWith("call-") || fileName.StartsWith("call ")
+                || fileName.StartsWith("rec_") || fileName.StartsWith("recording_")
+                || fileName.StartsWith("ptt-") || fileName.StartsWith("cr_"))
+            {
+                return true;
+            }
+            return false;
+        }
+
         private List<MusicTrack> SearchArchiveOrg(string query, string defaultLanguage, string categoryId, int maxCount)
         {
             List<MusicTrack> list = new List<MusicTrack>();
