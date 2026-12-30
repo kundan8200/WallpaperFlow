@@ -23,8 +23,11 @@ public class MusicTrack {
             dur = String.format(java.util.Locale.US, "%d:%02d • ", durationSeconds / 60, durationSeconds % 60);
         }
         if (isLocal) return dur + "LOCAL • FULL";
+        if ("Archive".equalsIgnoreCase(source)) return dur + "ARCHIVE • HQ MP3";
+        if ("Jamendo".equalsIgnoreCase(source)) return dur + "JAMENDO • HQ";
+        if ("Audius".equalsIgnoreCase(source)) return dur + "AUDIUS • 320K HQ";
         if (isPreview) return dur + "PREVIEW";
-        return dur + "FULL • AD-FREE";
+        return dur + "FULL • HQ";
     }
 
     public String getSpotifySearchUrl() {

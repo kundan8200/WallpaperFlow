@@ -23,14 +23,19 @@ import java.util.Set;
 // 1. Phone MediaStore local MP3/M4A/FLAC songs (100% full-length offline)
 // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
 public class MusicSources {
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/1.8";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/2.0";
     private static final int MIN_FULL_SECONDS = 60;
     private static final int MAX_FULL_SECONDS = 900;
 
     private volatile String lastCorrectedQuery = "";
+    private volatile String jamendoClientId = "";
 
     public String getLastCorrectedQuery() {
         return lastCorrectedQuery;
+    }
+
+    public void setJamendoClientId(String id) {
+        this.jamendoClientId = id != null ? id.trim() : "";
     }
 
     public List<MusicTrack> searchOnline(String query, String language, String categoryId) {
@@ -74,7 +79,20 @@ public class MusicSources {
                     }
                 }
 
-                // 4. Final fallback so search never shows an empty list
+                // 4. Multi-website expansion: Archive.org (Netlabels/Open Music) + Jamendo (if configured)
+                try {
+                    String archQ = !primaryCorrected.isEmpty() ? primaryCorrected : trimmed;
+                    combined.addAll(searchArchiveOrg(archQ, lang, cat.id, 6));
+                } catch (Exception ignored) {}
+
+                if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
+                    try {
+                        String jamQ = !primaryCorrected.isEmpty() ? primaryCorrected : trimmed;
+                        combined.addAll(searchJamendo(jamQ, lang, cat.id, 8));
+                    } catch (Exception ignored) {}
+                }
+
+                // 5. Final fallback so search never shows an empty list
                 if (combined.isEmpty()) {
                     String broader = lang.equalsIgnoreCase("Hindi") ? "hindi song"
                             : lang.equalsIgnoreCase("Punjabi") ? "punjabi song"
@@ -82,20 +100,32 @@ public class MusicSources {
                     combined.addAll(searchAudius(broader, lang, cat.id, 12));
                 }
             } else if (cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
-                combined.addAll(searchAudius("hindi song", "Hindi", "all", 10));
-                combined.addAll(searchAudius("punjabi song", "Punjabi", "all", 10));
-                combined.addAll(fetchAudiusTrending(10));
+                combined.addAll(searchAudius("hindi song", "Hindi", "all", 9));
+                combined.addAll(searchAudius("punjabi song", "Punjabi", "all", 9));
+                combined.addAll(fetchAudiusTrending(8));
+                try { combined.addAll(searchArchiveOrg("dance music", "English", "all", 5)); } catch (Exception ignored) {}
+                if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
+                    try { combined.addAll(searchJamendo("pop", "English", "all", 6)); } catch (Exception ignored) {}
+                }
             } else if (!cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
-                combined.addAll(searchAudius(cat.hindiQuery, "Hindi", cat.id, 9));
-                combined.addAll(searchAudius(cat.punjabiQuery, "Punjabi", cat.id, 9));
-                combined.addAll(searchAudius(cat.englishQuery, "English", cat.id, 9));
+                combined.addAll(searchAudius(cat.hindiQuery, "Hindi", cat.id, 8));
+                combined.addAll(searchAudius(cat.punjabiQuery, "Punjabi", cat.id, 8));
+                combined.addAll(searchAudius(cat.englishQuery, "English", cat.id, 8));
+                try { combined.addAll(searchArchiveOrg(cat.allQuery, "English", cat.id, 5)); } catch (Exception ignored) {}
+                if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
+                    try { combined.addAll(searchJamendo(cat.allQuery, "English", cat.id, 6)); } catch (Exception ignored) {}
+                }
                 if (combined.size() < 6 && !cat.allQuery.isEmpty()) {
                     combined.addAll(searchAudius(cat.allQuery, "English", cat.id, 12));
                 }
             } else {
                 String catQuery = cat.getQueryForLanguage(lang);
                 if (catQuery == null || catQuery.isEmpty()) catQuery = buildQuery("", lang);
-                combined.addAll(searchAudius(catQuery, lang, cat.id, 22));
+                combined.addAll(searchAudius(catQuery, lang, cat.id, 18));
+                try { combined.addAll(searchArchiveOrg(catQuery, lang, cat.id, 5)); } catch (Exception ignored) {}
+                if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
+                    try { combined.addAll(searchJamendo(catQuery, lang, cat.id, 6)); } catch (Exception ignored) {}
+                }
                 if (combined.size() < 4 && !cat.allQuery.isEmpty()) {
                     combined.addAll(searchAudius(cat.allQuery, lang, cat.id, 14));
                 }
@@ -326,6 +356,131 @@ public class MusicSources {
                     count++;
                 }
                 c.close();
+            }
+        } catch (Exception ignored) {}
+        return list;
+    }
+
+    // Internet Archive Music (collection: audio_music OR netlabels) — full-length legal MP3s
+    private List<MusicTrack> searchArchiveOrg(String query, String defaultLang, String categoryId, int maxCount) {
+        List<MusicTrack> list = new ArrayList<>();
+        try {
+            String q = (query != null && !query.trim().isEmpty()) ? query.trim() : "music";
+            String raw = "mediatype:audio AND collection:(audio_music OR netlabels) AND (" + q + ") AND format:MP3";
+            String url = "https://archive.org/advancedsearch.php?q=" + URLEncoder.encode(raw, "UTF-8")
+                    + "&fl[]=identifier,title,creator&rows=6&output=json";
+            String json = httpGetString(url, 8000);
+            if (json == null || json.isEmpty()) return list;
+
+            JSONObject root = new JSONObject(json);
+            JSONObject resp = root.optJSONObject("response");
+            if (resp == null) return list;
+            JSONArray docs = resp.optJSONArray("docs");
+            if (docs == null) return list;
+
+            int checked = 0;
+            for (int i = 0; i < docs.length() && list.size() < maxCount && checked < 3; i++) {
+                JSONObject doc = docs.optJSONObject(i);
+                if (doc == null) continue;
+                String identifier = doc.optString("identifier", "");
+                String itemTitle = doc.optString("title", "");
+                String creator = doc.optString("creator", "");
+                if (identifier.isEmpty() || itemTitle.isEmpty()) continue;
+
+                String lower = (identifier + " " + itemTitle).toLowerCase();
+                if (lower.contains("none legible") || lower.contains("news") || lower.contains("podcast")
+                        || lower.contains("episode") || lower.contains("interview") || identifier.startsWith("78_")) {
+                    continue;
+                }
+
+                checked++;
+                try {
+                    String metaJson = httpGetString("https://archive.org/metadata/" + URLEncoder.encode(identifier, "UTF-8"), 7000);
+                    if (metaJson == null || metaJson.isEmpty()) continue;
+                    JSONObject meta = new JSONObject(metaJson);
+                    JSONArray files = meta.optJSONArray("files");
+                    if (files == null) continue;
+
+                    for (int j = 0; j < files.length() && list.size() < maxCount; j++) {
+                        JSONObject f = files.optJSONObject(j);
+                        if (f == null) continue;
+                        String fname = f.optString("name", "");
+                        if (!fname.toLowerCase().endsWith(".mp3")) continue;
+                        String srcType = f.optString("source", "");
+                        if (!srcType.isEmpty() && !srcType.equalsIgnoreCase("original")) continue;
+
+                        double durD = 0;
+                        try { durD = Double.parseDouble(f.optString("length", "0")); } catch (Exception ignored) {}
+                        int dur = (int) Math.round(durD);
+                        if (dur < MIN_FULL_SECONDS || dur > MAX_FULL_SECONDS) continue;
+
+                        String title = fname.replaceAll("\\.[mM][pP]3$", "");
+                        if (title.length() < 3) title = itemTitle;
+                        String artist = creator.isEmpty() ? "Internet Archive" : creator;
+                        String encFile = URLEncoder.encode(fname, "UTF-8").replace("+", "%20");
+                        String streamUrl = "https://archive.org/download/" + URLEncoder.encode(identifier, "UTF-8") + "/" + encFile;
+
+                        MusicTrack t = new MusicTrack();
+                        t.id = "archive:" + Integer.toHexString((identifier + "/" + fname).hashCode());
+                        t.title = cleanText(title);
+                        t.artist = cleanText(artist);
+                        t.album = cleanText(itemTitle);
+                        t.language = guessLanguage(title + " " + artist, defaultLang.equals("All") ? "English" : defaultLang);
+                        t.mood = MusicCategory.guessMood(title + " " + itemTitle, categoryId);
+                        t.streamUrl = streamUrl;
+                        t.artworkUrl = "https://archive.org/services/img/" + URLEncoder.encode(identifier, "UTF-8");
+                        t.durationSeconds = dur;
+                        t.source = "Archive";
+                        t.isPreview = false;
+                        t.isLocal = false;
+                        list.add(t);
+                        break;
+                    }
+                } catch (Exception ignored) {}
+            }
+        } catch (Exception ignored) {}
+        return list;
+    }
+
+    // Jamendo Music API (optional free key from developer.jamendo.com — 600,000+ original full tracks)
+    private List<MusicTrack> searchJamendo(String query, String defaultLang, String categoryId, int maxCount) {
+        List<MusicTrack> list = new ArrayList<>();
+        if (jamendoClientId == null || jamendoClientId.isEmpty()) return list;
+        try {
+            String url = "https://api.jamendo.com/v3.0/tracks/?client_id="
+                    + URLEncoder.encode(jamendoClientId, "UTF-8")
+                    + "&format=json&limit=" + maxCount
+                    + "&search=" + URLEncoder.encode(query != null ? query.trim() : "", "UTF-8")
+                    + "&audioformat=mp32";
+            String json = httpGetString(url, 8000);
+            if (json == null || json.isEmpty()) return list;
+            JSONObject root = new JSONObject(json);
+            JSONArray results = root.optJSONArray("results");
+            if (results == null) return list;
+
+            for (int i = 0; i < results.length(); i++) {
+                JSONObject item = results.optJSONObject(i);
+                if (item == null) continue;
+                String id = item.optString("id", "");
+                String audioUrl = item.optString("audio", "");
+                int dur = item.optInt("duration", 0);
+                if (id.isEmpty() || audioUrl.isEmpty()) continue;
+                if (dur > 0 && (dur < MIN_FULL_SECONDS || dur > MAX_FULL_SECONDS)) continue;
+
+                MusicTrack t = new MusicTrack();
+                t.id = "jamendo:" + id;
+                t.title = cleanText(item.optString("name", "Track"));
+                t.artist = cleanText(item.optString("artist_name", "Jamendo Artist"));
+                t.album = cleanText(item.optString("album_name", ""));
+                t.language = guessLanguage(t.title + " " + t.artist, defaultLang.equals("All") ? "English" : defaultLang);
+                t.mood = MusicCategory.guessMood(t.title + " " + t.artist, categoryId);
+                t.streamUrl = audioUrl;
+                t.artworkUrl = item.optString("album_image", "");
+                t.durationSeconds = dur;
+                t.source = "Jamendo";
+                t.isPreview = false;
+                t.isLocal = false;
+                list.add(t);
             }
         } catch (Exception ignored) {}
         return list;

@@ -13,15 +13,17 @@ namespace WallpaperFlow
     // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
     public class MusicSources
     {
-        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/1.8";
+        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/2.0";
         private const int MinFullTrackSeconds = 60;
         private const int MaxFullTrackSeconds = 900;
 
         public string LastCorrectedQuery { get; private set; }
+        public string JamendoClientId { get; set; }
 
         public MusicSources()
         {
             LastCorrectedQuery = string.Empty;
+            JamendoClientId = string.Empty;
             try
             {
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
@@ -85,7 +87,25 @@ namespace WallpaperFlow
                         }
                     }
 
-                    // 4. Final fallback: never return an empty screen if Audius is reachable
+                    // 4. Multi-website expansion: Archive.org (Netlabels/Open Music) + Jamendo (if configured)
+                    try
+                    {
+                        string archQ = !string.IsNullOrEmpty(primaryCorrected) ? primaryCorrected : trimmed;
+                        combined.AddRange(SearchArchiveOrg(archQ, lang, cat.Id, 6));
+                    }
+                    catch { }
+
+                    if (!string.IsNullOrEmpty(JamendoClientId))
+                    {
+                        try
+                        {
+                            string jamQ = !string.IsNullOrEmpty(primaryCorrected) ? primaryCorrected : trimmed;
+                            combined.AddRange(SearchJamendo(jamQ, lang, cat.Id, 8));
+                        }
+                        catch { }
+                    }
+
+                    // 5. Final fallback: never return an empty screen if Audius is reachable
                     if (combined.Count == 0)
                     {
                         string broader = string.Equals(lang, "Hindi", StringComparison.OrdinalIgnoreCase) ? "hindi song"
@@ -96,17 +116,27 @@ namespace WallpaperFlow
                 }
                 else if (cat.Id == "all" && string.Equals(lang, "All", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Balanced full-length mix across Hindi, Punjabi, and Trending English/Global
-                    combined.AddRange(SearchAudius("hindi song", "Hindi", "all", 10));
-                    combined.AddRange(SearchAudius("punjabi song", "Punjabi", "all", 10));
-                    combined.AddRange(FetchAudiusTrending(10));
+                    // Balanced full-length mix across Audius (320K) + Archive.org + Jamendo (if set)
+                    combined.AddRange(SearchAudius("hindi song", "Hindi", "all", 9));
+                    combined.AddRange(SearchAudius("punjabi song", "Punjabi", "all", 9));
+                    combined.AddRange(FetchAudiusTrending(8));
+                    try { combined.AddRange(SearchArchiveOrg("dance music", "English", "all", 5)); } catch { }
+                    if (!string.IsNullOrEmpty(JamendoClientId))
+                    {
+                        try { combined.AddRange(SearchJamendo("pop", "English", "all", 6)); } catch { }
+                    }
                 }
                 else if (cat.Id != "all" && string.Equals(lang, "All", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Blend Hindi + Punjabi + Global tracks automatically for the selected category!
-                    combined.AddRange(SearchAudius(cat.HindiQuery, "Hindi", cat.Id, 9));
-                    combined.AddRange(SearchAudius(cat.PunjabiQuery, "Punjabi", cat.Id, 9));
-                    combined.AddRange(SearchAudius(cat.EnglishQuery, "English", cat.Id, 9));
+                    // Blend Hindi + Punjabi + Global tracks automatically across websites!
+                    combined.AddRange(SearchAudius(cat.HindiQuery, "Hindi", cat.Id, 8));
+                    combined.AddRange(SearchAudius(cat.PunjabiQuery, "Punjabi", cat.Id, 8));
+                    combined.AddRange(SearchAudius(cat.EnglishQuery, "English", cat.Id, 8));
+                    try { combined.AddRange(SearchArchiveOrg(cat.AllQuery, "English", cat.Id, 5)); } catch { }
+                    if (!string.IsNullOrEmpty(JamendoClientId))
+                    {
+                        try { combined.AddRange(SearchJamendo(cat.AllQuery, "English", cat.Id, 6)); } catch { }
+                    }
                     if (combined.Count < 6 && !string.IsNullOrEmpty(cat.AllQuery))
                     {
                         combined.AddRange(SearchAudius(cat.AllQuery, "English", cat.Id, 12));
@@ -116,8 +146,12 @@ namespace WallpaperFlow
                 {
                     string catQuery = cat.GetQueryForLanguage(lang);
                     if (string.IsNullOrEmpty(catQuery)) catQuery = BuildQuery(string.Empty, lang);
-                    combined.AddRange(SearchAudius(catQuery, lang, cat.Id, 22));
-
+                    combined.AddRange(SearchAudius(catQuery, lang, cat.Id, 18));
+                    try { combined.AddRange(SearchArchiveOrg(catQuery, lang, cat.Id, 5)); } catch { }
+                    if (!string.IsNullOrEmpty(JamendoClientId))
+                    {
+                        try { combined.AddRange(SearchJamendo(catQuery, lang, cat.Id, 6)); } catch { }
+                    }
                     if (combined.Count < 4 && !string.IsNullOrEmpty(cat.AllQuery))
                     {
                         combined.AddRange(SearchAudius(cat.AllQuery, lang, cat.Id, 14));
@@ -398,6 +432,146 @@ namespace WallpaperFlow
                 catch { }
             }
             return tracks;
+        }
+
+        // Internet Archive Music (collection: audio_music OR netlabels) — full-length legal MP3s
+        private List<MusicTrack> SearchArchiveOrg(string query, string defaultLanguage, string categoryId, int maxCount)
+        {
+            List<MusicTrack> list = new List<MusicTrack>();
+            string q = (query ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(q)) q = "music";
+            string rawSearch = string.Format("mediatype:audio AND collection:(audio_music OR netlabels) AND ({0}) AND format:MP3", q);
+            string url = "https://archive.org/advancedsearch.php?q=" + Uri.EscapeDataString(rawSearch)
+                + "&fl[]=identifier,title,creator&rows=6&output=json";
+
+            string json = HttpGetString(url, 8000);
+            if (string.IsNullOrEmpty(json)) return list;
+
+            Dictionary<string, object> root = ParseJsonObject(json);
+            if (root == null || !root.ContainsKey("response")) return list;
+            Dictionary<string, object> resp = root["response"] as Dictionary<string, object>;
+            if (resp == null || !resp.ContainsKey("docs")) return list;
+            ArrayList docs = resp["docs"] as ArrayList;
+            if (docs == null) return list;
+
+            int checkedItems = 0;
+            foreach (object obj in docs)
+            {
+                if (list.Count >= maxCount || checkedItems >= 3) break;
+                Dictionary<string, object> doc = obj as Dictionary<string, object>;
+                if (doc == null) continue;
+
+                string identifier = GetString(doc, "identifier");
+                string itemTitle = GetString(doc, "title");
+                string creator = GetString(doc, "creator");
+                if (string.IsNullOrEmpty(identifier) || string.IsNullOrEmpty(itemTitle)) continue;
+
+                string lower = (identifier + " " + itemTitle).ToLowerInvariant();
+                if (lower.Contains("none legible") || lower.Contains("news") || lower.Contains("podcast") ||
+                    lower.Contains("episode") || lower.Contains("interview") || identifier.StartsWith("78_"))
+                {
+                    continue;
+                }
+
+                checkedItems++;
+                try
+                {
+                    string metaJson = HttpGetString("https://archive.org/metadata/" + Uri.EscapeDataString(identifier), 7000);
+                    if (string.IsNullOrEmpty(metaJson)) continue;
+                    Dictionary<string, object> meta = ParseJsonObject(metaJson);
+                    if (meta == null || !meta.ContainsKey("files")) continue;
+                    ArrayList files = meta["files"] as ArrayList;
+                    if (files == null) continue;
+
+                    foreach (object fObj in files)
+                    {
+                        if (list.Count >= maxCount) break;
+                        Dictionary<string, object> f = fObj as Dictionary<string, object>;
+                        if (f == null) continue;
+                        string fname = GetString(f, "name");
+                        if (!fname.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) continue;
+                        string sourceType = GetString(f, "source");
+                        if (!string.IsNullOrEmpty(sourceType) && !string.Equals(sourceType, "original", StringComparison.OrdinalIgnoreCase)) continue;
+
+                        double durD = 0;
+                        double.TryParse(GetString(f, "length"), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out durD);
+                        int dur = (int)Math.Round(durD);
+                        if (dur < MinFullTrackSeconds || dur > MaxFullTrackSeconds) continue;
+
+                        string trackTitle = Path.GetFileNameWithoutExtension(fname);
+                        if (trackTitle.Length < 3) trackTitle = itemTitle;
+                        string artist = string.IsNullOrEmpty(creator) ? "Internet Archive" : creator;
+                        string streamUrl = "https://archive.org/download/" + Uri.EscapeDataString(identifier) + "/" + Uri.EscapeDataString(fname);
+
+                        list.Add(new MusicTrack
+                        {
+                            Id = "archive:" + (identifier + "/" + fname).GetHashCode().ToString("X"),
+                            Title = CleanText(trackTitle),
+                            Artist = CleanText(artist),
+                            Album = CleanText(itemTitle),
+                            Language = GuessLanguage(trackTitle + " " + artist, defaultLanguage == "All" ? "English" : defaultLanguage),
+                            Mood = MusicCategory.GuessMood(trackTitle + " " + itemTitle, categoryId),
+                            StreamUrl = streamUrl,
+                            ArtworkUrl = "https://archive.org/services/img/" + Uri.EscapeDataString(identifier),
+                            DurationSeconds = dur,
+                            Source = "Archive",
+                            IsPreview = false,
+                            IsLocal = false
+                        });
+                        break; // Take the best track per release so variety stays high
+                    }
+                }
+                catch { }
+            }
+            return list;
+        }
+
+        // Jamendo Music API (optional free key from developer.jamendo.com — 600,000+ original full tracks)
+        private List<MusicTrack> SearchJamendo(string query, string defaultLanguage, string categoryId, int maxCount)
+        {
+            List<MusicTrack> list = new List<MusicTrack>();
+            if (string.IsNullOrEmpty(JamendoClientId)) return list;
+            string q = Uri.EscapeDataString((query ?? string.Empty).Trim());
+            string url = string.Format(
+                "https://api.jamendo.com/v3.0/tracks/?client_id={0}&format=json&limit={1}&search={2}&audioformat=mp32",
+                Uri.EscapeDataString(JamendoClientId.Trim()), maxCount, q);
+
+            string json = HttpGetString(url, 8000);
+            if (string.IsNullOrEmpty(json)) return list;
+            Dictionary<string, object> root = ParseJsonObject(json);
+            if (root == null || !root.ContainsKey("results")) return list;
+            ArrayList results = root["results"] as ArrayList;
+            if (results == null) return list;
+
+            foreach (object obj in results)
+            {
+                Dictionary<string, object> item = obj as Dictionary<string, object>;
+                if (item == null) continue;
+                string id = GetString(item, "id");
+                string title = GetString(item, "name");
+                string artist = GetString(item, "artist_name");
+                string audioUrl = GetString(item, "audio");
+                int dur = GetInt(item, "duration");
+                if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(audioUrl)) continue;
+                if (dur > 0 && (dur < MinFullTrackSeconds || dur > MaxFullTrackSeconds)) continue;
+
+                list.Add(new MusicTrack
+                {
+                    Id = "jamendo:" + id,
+                    Title = CleanText(title),
+                    Artist = CleanText(artist),
+                    Album = CleanText(GetString(item, "album_name")),
+                    Language = GuessLanguage(title + " " + artist, defaultLanguage == "All" ? "English" : defaultLanguage),
+                    Mood = MusicCategory.GuessMood(title + " " + artist, categoryId),
+                    StreamUrl = audioUrl,
+                    ArtworkUrl = GetString(item, "album_image"),
+                    DurationSeconds = dur,
+                    Source = "Jamendo",
+                    IsPreview = false,
+                    IsLocal = false
+                });
+            }
+            return list;
         }
 
         private List<MusicTrack> FetchAudiusTrending(int maxCount)

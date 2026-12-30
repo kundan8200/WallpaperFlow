@@ -40,8 +40,11 @@ namespace WallpaperFlow
                 dur = string.Format("{0}:{1:D2} • ", DurationSeconds / 60, DurationSeconds % 60);
             }
             if (IsLocal) return dur + "LOCAL • FULL";
+            if (string.Equals(Source, "Archive", StringComparison.OrdinalIgnoreCase)) return dur + "ARCHIVE • HQ MP3";
+            if (string.Equals(Source, "Jamendo", StringComparison.OrdinalIgnoreCase)) return dur + "JAMENDO • HQ";
+            if (string.Equals(Source, "Audius", StringComparison.OrdinalIgnoreCase)) return dur + "AUDIUS • 320K HQ";
             if (IsPreview) return dur + "PREVIEW";
-            return dur + "FULL • AD-FREE";
+            return dur + "FULL • HQ";
         }
 
         public string GetSpotifySearchUrl()
@@ -64,6 +67,7 @@ namespace WallpaperFlow
         public int VolumePercent { get; set; }
         public bool SmartRadioEnabled { get; set; }
         public int RepeatMode { get; set; } // 0 = Off, 1 = All, 2 = One
+        public string JamendoClientId { get; set; }
 
         public MusicTasteProfile()
         {
@@ -78,6 +82,7 @@ namespace WallpaperFlow
             VolumePercent = 80;
             SmartRadioEnabled = true;
             RepeatMode = 1;
+            JamendoClientId = string.Empty;
         }
 
         public static string GetPath()
@@ -135,6 +140,7 @@ namespace WallpaperFlow
             if (VolumePercent < 0) VolumePercent = 0;
             if (VolumePercent > 100) VolumePercent = 100;
             if (RepeatMode < 0 || RepeatMode > 2) RepeatMode = 1;
+            if (JamendoClientId == null) JamendoClientId = string.Empty;
 
             if (LocalFolders.Count == 0)
             {

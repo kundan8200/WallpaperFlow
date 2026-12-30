@@ -67,6 +67,7 @@ namespace WallpaperFlow
             _profile = MusicTasteProfile.Load();
             _recommender = new MusicRecommender(_profile);
             _sources = new MusicSources();
+            _sources.JamendoClientId = _profile.JamendoClientId;
 
             _player = new MediaPlayer();
             _player.Volume = _profile.VolumePercent / 100.0;
@@ -144,12 +145,22 @@ namespace WallpaperFlow
             topCard.Controls.Add(_btnSearch);
 
             _btnAddFolder = new RoundedButton();
-            _btnAddFolder.Text = "+ Add Music Folder";
-            _btnAddFolder.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            _btnAddFolder.Text = "+ Folder";
+            _btnAddFolder.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
             _btnAddFolder.Location = new Point(632, 12);
-            _btnAddFolder.Size = new Size(174, 32);
+            _btnAddFolder.Size = new Size(86, 32);
             _btnAddFolder.Click += (s, e) => AddLocalMusicFolder();
             topCard.Controls.Add(_btnAddFolder);
+
+            RoundedButton btnSources = new RoundedButton();
+            btnSources.Text = "Sources";
+            btnSources.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
+            btnSources.Location = new Point(724, 12);
+            btnSources.Size = new Size(82, 32);
+            btnSources.BorderColor = _accent;
+            btnSources.ForeColor = _accent;
+            btnSources.Click += (s, e) => OpenMusicSourcesDialog();
+            topCard.Controls.Add(btnSources);
 
             string[] filters = new string[] { "All", "Hindi", "English", "Punjabi", "Liked", "Local" };
             int fx = 14;
@@ -485,6 +496,53 @@ namespace WallpaperFlow
             _btnLikeNow.Text = liked ? "♥ Liked" : "♡ Like";
             _btnLikeNow.IsActive = liked;
             _btnLikeNow.Invalidate();
+        }
+
+        private void OpenMusicSourcesDialog()
+        {
+            Form dlg = new Form();
+            dlg.Text = "Original HQ Music Sources";
+            dlg.Size = new Size(470, 230);
+            dlg.StartPosition = FormStartPosition.CenterParent;
+            dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+            dlg.MaximizeBox = false;
+            dlg.MinimizeBox = false;
+            dlg.BackColor = _bgColor;
+            dlg.ForeColor = _textPrimary;
+
+            Label info = new Label();
+            info.Text = "Active full-length HQ websites (no API key needed):\r\n  • Audius (320 kbps original MP3 streams)\r\n  • Internet Archive Music (netlabels & open audio MP3s)\r\n  • Local My Files (MP3 / M4A / WAV)\r\n\r\nOptional: Add free Jamendo Client ID (developer.jamendo.com) for 600k+ more:";
+            info.Location = new Point(16, 14);
+            info.Size = new Size(424, 102);
+            info.ForeColor = _textSecondary;
+            dlg.Controls.Add(info);
+
+            TextBox txtKey = new TextBox();
+            txtKey.Location = new Point(16, 122);
+            txtKey.Size = new Size(422, 24);
+            txtKey.BackColor = _inputBg;
+            txtKey.ForeColor = _textPrimary;
+            txtKey.BorderStyle = BorderStyle.FixedSingle;
+            txtKey.Text = _profile.JamendoClientId ?? string.Empty;
+            dlg.Controls.Add(txtKey);
+
+            RoundedButton btnSave = new RoundedButton();
+            btnSave.Text = "Save & Refresh";
+            btnSave.IsActive = true;
+            btnSave.ActiveColor = _spotifyGreen;
+            btnSave.Location = new Point(16, 154);
+            btnSave.Size = new Size(140, 32);
+            btnSave.Click += (s, e) =>
+            {
+                _profile.JamendoClientId = txtKey.Text.Trim();
+                _profile.Save();
+                _sources.JamendoClientId = _profile.JamendoClientId;
+                dlg.Close();
+                LoadLibraryForFilter(_activeFilter, _txtSearch.Text.Trim());
+            };
+            dlg.Controls.Add(btnSave);
+
+            dlg.ShowDialog(this);
         }
 
         private void AddLocalMusicFolder()

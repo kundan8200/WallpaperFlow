@@ -34,6 +34,7 @@ public class MusicUiController {
     private static final int REQ_AUDIO = 302;
 
     private final Activity activity;
+    private final PrefsManager prefs;
     private final MusicRecommender recommender;
     private final MusicSources sources = new MusicSources();
     private final AtomicInteger searchToken = new AtomicInteger(0);
@@ -75,7 +76,9 @@ public class MusicUiController {
 
     public MusicUiController(Activity activity) {
         this.activity = activity;
+        this.prefs = new PrefsManager(activity);
         this.recommender = new MusicRecommender(activity);
+        this.sources.setJamendoClientId(this.prefs.getJamendoClientId());
         bindViews();
         buildFilters();
         buildCategories();
@@ -202,6 +205,51 @@ public class MusicUiController {
                 }
             });
         }
+
+        View btnSrc = activity.findViewById(R.id.btnMusicSources);
+        if (btnSrc != null) {
+            btnSrc.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openSourcesDialog();
+                }
+            });
+        }
+    }
+
+    private void openSourcesDialog() {
+        float d = activity.getResources().getDisplayMetrics().density;
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding((int) (18 * d), (int) (12 * d), (int) (18 * d), (int) (8 * d));
+
+        TextView info = new TextView(activity);
+        info.setText("Active full-length HQ music sites (zero API key):\n• Audius (320 kbps original MP3)\n• Internet Archive Music (netlabels & open MP3s)\n• Local My Files (MP3 / M4A / FLAC)\n\nOptional: Paste a free Jamendo Client ID (developer.jamendo.com) to unlock 600,000+ more original full-length songs:");
+        info.setTextSize(12f);
+        info.setTextColor(activity.getResources().getColor(R.color.text_secondary));
+        box.addView(info);
+
+        final EditText etKey = new EditText(activity);
+        etKey.setHint("Jamendo Client ID (optional)");
+        etKey.setText(prefs.getJamendoClientId());
+        etKey.setSingleLine(true);
+        etKey.setTextSize(13f);
+        box.addView(etKey);
+
+        new android.app.AlertDialog.Builder(activity)
+                .setTitle("Original HQ Music Sources")
+                .setView(box)
+                .setPositiveButton("Save & Refresh", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        String key = etKey.getText().toString().trim();
+                        prefs.setJamendoClientId(key);
+                        sources.setJamendoClientId(key);
+                        loadLibrary(activeFilter, etSearch.getText().toString().trim());
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     private void buildFilters() {

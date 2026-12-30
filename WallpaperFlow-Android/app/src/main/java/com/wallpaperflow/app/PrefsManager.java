@@ -217,6 +217,14 @@ public class PrefsManager {
         prefs.edit().putString("update_url", url != null ? url.trim() : "").apply();
     }
 
+    public String getJamendoClientId() {
+        return prefs.getString("jamendo_client_id", "");
+    }
+
+    public void setJamendoClientId(String id) {
+        prefs.edit().putString("jamendo_client_id", id != null ? id.trim() : "").apply();
+    }
+
     public void setLastStatus(String status) {
         prefs.edit().putString("last_status", status != null ? status : "Ready").apply();
     }

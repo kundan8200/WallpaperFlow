@@ -1,13 +1,13 @@
 {
   "pc": {
-    "version": "1.9.0",
+    "version": "2.0.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.exe",
-    "notes": "Auto update popup on launch, true background music playback service on Android, and live lock-screen MediaSession song progress bar & controls!"
+    "notes": "Multi-website HQ music engine: Audius 320 kbps + Internet Archive Music (netlabels/open MP3s) + optional Jamendo API (600k+ original songs), with true quality badges!"
   },
   "android": {
-    "versionCode": 10,
-    "versionName": "1.9.0",
+    "versionCode": 11,
+    "versionName": "2.0.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.apk",
-    "notes": "Auto update popup on launch, true background music playback service, and live lock-screen MediaSession song progress bar & controls!"
+    "notes": "Multi-website HQ music engine: Audius 320 kbps + Internet Archive Music (netlabels/open MP3s) + optional Jamendo API (600k+ original songs), with true quality badges!"
   }
 }
