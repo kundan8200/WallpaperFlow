@@ -23,7 +23,7 @@ import java.util.Set;
 // 1. Phone MediaStore local MP3/M4A/FLAC songs (100% full-length offline)
 // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
 public class MusicSources {
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/2.0";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/2.2";
     private static final int MIN_FULL_SECONDS = 60;
     private static final int MAX_FULL_SECONDS = 900;
 
@@ -96,22 +96,25 @@ public class MusicSources {
                 if (combined.isEmpty()) {
                     String broader = lang.equalsIgnoreCase("Hindi") ? "hindi song"
                             : lang.equalsIgnoreCase("Punjabi") ? "punjabi song"
+                            : lang.equalsIgnoreCase("Gujarati") ? "gujarati"
                             : "english pop song";
                     combined.addAll(searchAudius(broader, lang, cat.id, 12));
                 }
             } else if (cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
-                combined.addAll(searchAudius("hindi song", "Hindi", "all", 9));
-                combined.addAll(searchAudius("punjabi song", "Punjabi", "all", 9));
-                combined.addAll(fetchAudiusTrending(8));
-                try { combined.addAll(searchArchiveOrg("dance music", "English", "all", 5)); } catch (Exception ignored) {}
+                combined.addAll(searchAudius("hindi song", "Hindi", "all", 8));
+                combined.addAll(searchAudius("punjabi song", "Punjabi", "all", 7));
+                combined.addAll(searchAudius("gujarati", "Gujarati", "all", 7));
+                combined.addAll(fetchAudiusTrending(6));
+                try { combined.addAll(searchArchiveOrg("dance music", "English", "all", 4)); } catch (Exception ignored) {}
                 if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
                     try { combined.addAll(searchJamendo("pop", "English", "all", 6)); } catch (Exception ignored) {}
                 }
             } else if (!cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
-                combined.addAll(searchAudius(cat.hindiQuery, "Hindi", cat.id, 8));
-                combined.addAll(searchAudius(cat.punjabiQuery, "Punjabi", cat.id, 8));
-                combined.addAll(searchAudius(cat.englishQuery, "English", cat.id, 8));
-                try { combined.addAll(searchArchiveOrg(cat.allQuery, "English", cat.id, 5)); } catch (Exception ignored) {}
+                combined.addAll(searchAudius(cat.hindiQuery, "Hindi", cat.id, 7));
+                combined.addAll(searchAudius(cat.punjabiQuery, "Punjabi", cat.id, 6));
+                combined.addAll(searchAudius(cat.gujaratiQuery, "Gujarati", cat.id, 6));
+                combined.addAll(searchAudius(cat.englishQuery, "English", cat.id, 6));
+                try { combined.addAll(searchArchiveOrg(cat.allQuery, "English", cat.id, 4)); } catch (Exception ignored) {}
                 if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
                     try { combined.addAll(searchJamendo(cat.allQuery, "English", cat.id, 6)); } catch (Exception ignored) {}
                 }
@@ -122,6 +125,10 @@ public class MusicSources {
                 String catQuery = cat.getQueryForLanguage(lang);
                 if (catQuery == null || catQuery.isEmpty()) catQuery = buildQuery("", lang);
                 combined.addAll(searchAudius(catQuery, lang, cat.id, 18));
+                if ("Gujarati".equalsIgnoreCase(lang) && combined.size() < 8) {
+                    combined.addAll(searchAudius("dandiya", "Gujarati", cat.id, 10));
+                    combined.addAll(searchAudius("gujarati", "Gujarati", cat.id, 10));
+                }
                 try { combined.addAll(searchArchiveOrg(catQuery, lang, cat.id, 5)); } catch (Exception ignored) {}
                 if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
                     try { combined.addAll(searchJamendo(catQuery, lang, cat.id, 6)); } catch (Exception ignored) {}
@@ -132,6 +139,7 @@ public class MusicSources {
                 if (combined.size() < 4) {
                     String broader = lang.equalsIgnoreCase("Hindi") ? "hindi song"
                             : lang.equalsIgnoreCase("Punjabi") ? "punjabi song"
+                            : lang.equalsIgnoreCase("Gujarati") ? "gujarati"
                             : "english pop song";
                     combined.addAll(searchAudius(broader, lang, cat.id, 12));
                 }
@@ -764,12 +772,15 @@ public class MusicSources {
         }
         if (lang.equalsIgnoreCase("Hindi")) return "hindi song";
         if (lang.equalsIgnoreCase("Punjabi")) return "punjabi song";
+        if (lang.equalsIgnoreCase("Gujarati")) return "gujarati";
         if (lang.equalsIgnoreCase("English")) return "english pop song";
-        return "hindi punjabi english";
+        return "hindi punjabi gujarati english";
     }
 
     public static String guessLanguage(String text, String fallback) {
         String s = (text != null ? text : "").toLowerCase();
+        String[] gujarati = new String[]{"gujarati", "garba", "dandiya", "navratri", "dayro", "sanedo", "aditya gadhvi", "kinjal dave", "jignesh kaviraj", "geeta rabari", "kirtidan", "osman mir", "falguni pathak", "jigardan", "gujju"};
+        for (String k : gujarati) if (s.contains(k)) return "Gujarati";
         String[] punjabi = new String[]{"punjabi", "diljit", "sidhu", "moosewala", "karan aujla", "ap dhillon", "shubh", "bhangra", "jatt", "ammy virk", "b praak"};
         for (String k : punjabi) if (s.contains(k)) return "Punjabi";
         String[] hindi = new String[]{"hindi", "bollywood", "arijit", "shreya", "jubin", "atif", "pritam", "neha kakkar", "armaan", "darshan", "sonu nigam", "rahman", "kishore", "lata"};

@@ -162,7 +162,7 @@ namespace WallpaperFlow
             btnSources.Click += (s, e) => OpenMusicSourcesDialog();
             topCard.Controls.Add(btnSources);
 
-            string[] filters = new string[] { "All", "Hindi", "English", "Punjabi", "Liked", "Local" };
+            string[] filters = new string[] { "All", "Hindi", "English", "Punjabi", "Gujarati", "Liked", "Local" };
             int fx = 14;
             foreach (string filter in filters)
             {
@@ -170,8 +170,9 @@ namespace WallpaperFlow
                 RoundedButton chip = new RoundedButton();
                 chip.Text = filter == "Liked" ? "♥ Liked" : filter == "Local" ? "My Files" : filter;
                 chip.Tag = filter;
-                chip.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
-                chip.Size = new Size(filter == "Local" ? 88 : 78, 28);
+                chip.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
+                int cw = filter == "All" ? 50 : filter == "Local" ? 74 : filter == "Gujarati" ? 74 : 68;
+                chip.Size = new Size(cw, 28);
                 chip.CornerRadius = 8;
                 chip.Location = new Point(fx, 54);
                 chip.ActiveColor = _spotifyGreen;
@@ -183,17 +184,17 @@ namespace WallpaperFlow
                 };
                 topCard.Controls.Add(chip);
                 _filterButtons.Add(chip);
-                fx += chip.Width + 6;
+                fx += chip.Width + 5;
             }
             HighlightFilterChips();
 
             Label adFreeBadge = new Label();
-            adFreeBadge.Text = "●  Ad-Free Player  •  Smart Radio Queue";
-            adFreeBadge.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
+            adFreeBadge.Text = "● Ad-Free • Smart Radio";
+            adFreeBadge.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
             adFreeBadge.ForeColor = _spotifyGreen;
             adFreeBadge.BackColor = _cardColor;
-            adFreeBadge.Location = new Point(540, 59);
-            adFreeBadge.Size = new Size(266, 20);
+            adFreeBadge.Location = new Point(560, 59);
+            adFreeBadge.Size = new Size(246, 20);
             adFreeBadge.TextAlign = ContentAlignment.MiddleRight;
             topCard.Controls.Add(adFreeBadge);
 

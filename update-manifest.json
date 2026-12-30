@@ -1,13 +1,13 @@
 {
   "pc": {
-    "version": "2.1.0",
+    "version": "2.2.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.exe",
-    "notes": "2D Anime cel-shaded UI redesign! Neo-Tokyo twilight plum palette, sakura neon pink & cyan accents, thick 2D comic outlines with hard offset shadows, and brand new 2D Mt. Fuji + Sakura icon."
+    "notes": "Added Gujarati songs language tab + Garba / Dandiya category! Also blends Hindi, Punjabi, Gujarati, and English across mood categories."
   },
   "android": {
-    "versionCode": 12,
-    "versionName": "2.1.0",
+    "versionCode": 13,
+    "versionName": "2.2.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.apk",
-    "notes": "2D Anime cel-shaded UI redesign! Neo-Tokyo twilight plum palette, sakura neon pink & cyan accents, thick 2D comic outlines with hard offset shadows, and brand new 2D Mt. Fuji + Sakura icon."
+    "notes": "Added Gujarati songs language tab + Garba / Dandiya category! Also blends Hindi, Punjabi, Gujarati, and English across mood categories."
   }
 }

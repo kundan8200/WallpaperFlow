@@ -13,7 +13,7 @@ namespace WallpaperFlow
     // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
     public class MusicSources
     {
-        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/2.0";
+        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/2.2";
         private const int MinFullTrackSeconds = 60;
         private const int MaxFullTrackSeconds = 900;
 
@@ -110,17 +110,19 @@ namespace WallpaperFlow
                     {
                         string broader = string.Equals(lang, "Hindi", StringComparison.OrdinalIgnoreCase) ? "hindi song"
                             : string.Equals(lang, "Punjabi", StringComparison.OrdinalIgnoreCase) ? "punjabi song"
+                            : string.Equals(lang, "Gujarati", StringComparison.OrdinalIgnoreCase) ? "gujarati"
                             : "english pop song";
                         combined.AddRange(SearchAudius(broader, lang, cat.Id, 12));
                     }
                 }
                 else if (cat.Id == "all" && string.Equals(lang, "All", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Balanced full-length mix across Audius (320K) + Archive.org + Jamendo (if set)
-                    combined.AddRange(SearchAudius("hindi song", "Hindi", "all", 9));
-                    combined.AddRange(SearchAudius("punjabi song", "Punjabi", "all", 9));
-                    combined.AddRange(FetchAudiusTrending(8));
-                    try { combined.AddRange(SearchArchiveOrg("dance music", "English", "all", 5)); } catch { }
+                    // Balanced full-length mix across Hindi, Punjabi, Gujarati, Audius Trending & Archive.org
+                    combined.AddRange(SearchAudius("hindi song", "Hindi", "all", 8));
+                    combined.AddRange(SearchAudius("punjabi song", "Punjabi", "all", 7));
+                    combined.AddRange(SearchAudius("gujarati", "Gujarati", "all", 7));
+                    combined.AddRange(FetchAudiusTrending(6));
+                    try { combined.AddRange(SearchArchiveOrg("dance music", "English", "all", 4)); } catch { }
                     if (!string.IsNullOrEmpty(JamendoClientId))
                     {
                         try { combined.AddRange(SearchJamendo("pop", "English", "all", 6)); } catch { }
@@ -128,11 +130,12 @@ namespace WallpaperFlow
                 }
                 else if (cat.Id != "all" && string.Equals(lang, "All", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Blend Hindi + Punjabi + Global tracks automatically across websites!
-                    combined.AddRange(SearchAudius(cat.HindiQuery, "Hindi", cat.Id, 8));
-                    combined.AddRange(SearchAudius(cat.PunjabiQuery, "Punjabi", cat.Id, 8));
-                    combined.AddRange(SearchAudius(cat.EnglishQuery, "English", cat.Id, 8));
-                    try { combined.AddRange(SearchArchiveOrg(cat.AllQuery, "English", cat.Id, 5)); } catch { }
+                    // Blend Hindi + Punjabi + Gujarati + Global tracks automatically across websites!
+                    combined.AddRange(SearchAudius(cat.HindiQuery, "Hindi", cat.Id, 7));
+                    combined.AddRange(SearchAudius(cat.PunjabiQuery, "Punjabi", cat.Id, 6));
+                    combined.AddRange(SearchAudius(cat.GujaratiQuery, "Gujarati", cat.Id, 6));
+                    combined.AddRange(SearchAudius(cat.EnglishQuery, "English", cat.Id, 6));
+                    try { combined.AddRange(SearchArchiveOrg(cat.AllQuery, "English", cat.Id, 4)); } catch { }
                     if (!string.IsNullOrEmpty(JamendoClientId))
                     {
                         try { combined.AddRange(SearchJamendo(cat.AllQuery, "English", cat.Id, 6)); } catch { }
@@ -147,6 +150,11 @@ namespace WallpaperFlow
                     string catQuery = cat.GetQueryForLanguage(lang);
                     if (string.IsNullOrEmpty(catQuery)) catQuery = BuildQuery(string.Empty, lang);
                     combined.AddRange(SearchAudius(catQuery, lang, cat.Id, 18));
+                    if (string.Equals(lang, "Gujarati", StringComparison.OrdinalIgnoreCase) && combined.Count < 8)
+                    {
+                        combined.AddRange(SearchAudius("dandiya", "Gujarati", cat.Id, 10));
+                        combined.AddRange(SearchAudius("gujarati", "Gujarati", cat.Id, 10));
+                    }
                     try { combined.AddRange(SearchArchiveOrg(catQuery, lang, cat.Id, 5)); } catch { }
                     if (!string.IsNullOrEmpty(JamendoClientId))
                     {
@@ -160,6 +168,7 @@ namespace WallpaperFlow
                     {
                         string broader = string.Equals(lang, "Hindi", StringComparison.OrdinalIgnoreCase) ? "hindi song"
                             : string.Equals(lang, "Punjabi", StringComparison.OrdinalIgnoreCase) ? "punjabi song"
+                            : string.Equals(lang, "Gujarati", StringComparison.OrdinalIgnoreCase) ? "gujarati"
                             : "english pop song";
                         combined.AddRange(SearchAudius(broader, lang, cat.Id, 12));
                     }
@@ -690,13 +699,17 @@ namespace WallpaperFlow
 
             if (string.Equals(language, "Hindi", StringComparison.OrdinalIgnoreCase)) return "hindi song";
             if (string.Equals(language, "Punjabi", StringComparison.OrdinalIgnoreCase)) return "punjabi song";
+            if (string.Equals(language, "Gujarati", StringComparison.OrdinalIgnoreCase)) return "gujarati";
             if (string.Equals(language, "English", StringComparison.OrdinalIgnoreCase)) return "english pop song";
-            return "hindi punjabi english";
+            return "hindi punjabi gujarati english";
         }
 
         public static string GuessLanguage(string text, string fallback)
         {
             string s = (text ?? string.Empty).ToLowerInvariant();
+            string[] gujaratiKeys = new string[] { "gujarati", "garba", "dandiya", "navratri", "dayro", "sanedo", "aditya gadhvi", "kinjal dave", "jignesh kaviraj", "geeta rabari", "kirtidan", "osman mir", "falguni pathak", "jigardan", "gujju" };
+            foreach (string k in gujaratiKeys) if (s.Contains(k)) return "Gujarati";
+
             string[] punjabiKeys = new string[] { "punjabi", "diljit", "sidhu", "moosewala", "karan aujla", "ap dhillon", "shubh", "bhangra", "jatt", "ammy virk", "hardy sandhu", "b praak" };
             foreach (string k in punjabiKeys) if (s.Contains(k)) return "Punjabi";
 

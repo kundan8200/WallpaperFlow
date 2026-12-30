@@ -255,7 +255,7 @@ public class MusicUiController {
     private void buildFilters() {
         filterRow.removeAllViews();
         filterBtns.clear();
-        String[] filters = new String[]{"All", "Hindi", "English", "Punjabi", "Liked", "Local"};
+        String[] filters = new String[]{"All", "Hindi", "English", "Punjabi", "Gujarati", "Liked", "Local"};
         float d = activity.getResources().getDisplayMetrics().density;
         for (final String f : filters) {
             Button b = new Button(activity);
