@@ -147,6 +147,90 @@ public class MainActivity extends Activity {
         if (prefs.getCurrentItem() == null) {
             fetchNextAsync(true);
         }
+
+        // Automatically check GitHub Releases for a newer version & show Update Available popup
+        checkForUpdateSilently();
+    }
+
+    private void checkForUpdateSilently() {
+        final String url = prefs.getUpdateUrl();
+        if (url == null || url.trim().isEmpty()) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final AppUpdater.UpdateInfo info = AppUpdater.checkForUpdates(MainActivity.this, url);
+                if (info != null && info.hasUpdate) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (!isFinishing() && !isDestroyed()) {
+                                showAutoUpdatePopup(info);
+                            }
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void showAutoUpdatePopup(final AppUpdater.UpdateInfo info) {
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Update Available: v" + info.latestVersionName)
+                .setMessage(info.message
+                        + (info.notes != null && !info.notes.isEmpty() ? "\n\n" + info.notes : "")
+                        + "\n\nTap Update Now to install directly without uninstalling (all settings stay safe).")
+                .setPositiveButton("Update Now", null)
+                .setNegativeButton("Later", null)
+                .create();
+
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface di) {
+                final Button btn = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+                btn.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        btn.setEnabled(false);
+                        btn.setText("Downloading...");
+                        new Thread(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    AppUpdater.downloadApk(MainActivity.this, info.downloadUrl, new AppUpdater.ProgressListener() {
+                                        @Override
+                                        public void onProgress(final int pct) {
+                                            runOnUiThread(new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    btn.setText("Downloading " + pct + "%");
+                                                }
+                                            });
+                                        }
+                                    });
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            dialog.dismiss();
+                                            AppUpdater.installUpdateInPlace(MainActivity.this);
+                                        }
+                                    });
+                                } catch (final Exception ex) {
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            btn.setEnabled(true);
+                                            btn.setText("Update Now");
+                                            Toast.makeText(MainActivity.this, "Update failed: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+                                        }
+                                    });
+                                }
+                            }
+                        }).start();
+                    }
+                });
+            }
+        });
+        dialog.show();
     }
 
     @Override
@@ -160,6 +244,7 @@ public class MainActivity extends Activity {
         }
         refreshPreview();
         updateCountdown();
+        if (musicController != null) musicController.onResumeUi();
         handler.post(uiTicker);
     }
 

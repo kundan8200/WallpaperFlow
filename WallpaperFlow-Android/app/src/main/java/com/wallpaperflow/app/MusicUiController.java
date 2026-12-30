@@ -2,16 +2,15 @@ package com.wallpaperflow.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.media.AudioAttributes;
-import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -30,20 +29,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
+// UI controller synced with MusicPlaybackService for true background & lock screen playback.
 public class MusicUiController {
     private static final int REQ_AUDIO = 302;
 
     private final Activity activity;
     private final MusicRecommender recommender;
     private final MusicSources sources = new MusicSources();
-    private final Handler handler = new Handler(Looper.getMainLooper());
     private final AtomicInteger searchToken = new AtomicInteger(0);
-    private final AtomicInteger playToken = new AtomicInteger(0);
 
-    private MediaPlayer player;
-    private boolean isPrepared = false;
     private boolean isSeeking = false;
     private boolean loadedOnce = false;
+    private boolean receiverRegistered = false;
 
     private ImageView ivNowArt;
     private TextView tvNowTitle;
@@ -65,28 +62,14 @@ public class MusicUiController {
     private final List<Button> filterBtns = new ArrayList<>();
     private final List<Button> categoryBtns = new ArrayList<>();
     private final List<MusicTrack> currentPool = new ArrayList<>();
-    private final List<MusicTrack> history = new ArrayList<>();
-    private MusicTrack currentTrack;
     private String activeFilter = "All";
     private String activeCategoryId = "all";
+    private String lastArtTrackId = "";
 
-    private final Runnable progressTicker = new Runnable() {
+    private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
         @Override
-        public void run() {
-            if (player != null && isPrepared && !isSeeking) {
-                try {
-                    if (player.isPlaying()) {
-                        int pos = player.getCurrentPosition();
-                        int dur = player.getDuration();
-                        tvElapsed.setText(formatTime(pos / 1000));
-                        if (dur > 0) {
-                            tvTotal.setText(formatTime(dur / 1000));
-                            seekBar.setProgress((int) ((pos * 1000L) / dur));
-                        }
-                    }
-                } catch (Exception ignored) {}
-            }
-            handler.postDelayed(this, 500L);
+        public void onReceive(Context context, Intent intent) {
+            syncFromService();
         }
     };
 
@@ -98,25 +81,93 @@ public class MusicUiController {
         buildCategories();
         setupListeners();
         updateRadioAndRepeatUi();
+        syncFromService();
     }
 
     public void ensureLoaded() {
+        registerReceiverSafe();
+        syncFromService();
         if (!loadedOnce) {
             loadedOnce = true;
             requestAudioPermissionIfNeeded();
             loadLibrary(activeFilter, "");
         }
-        handler.removeCallbacks(progressTicker);
-        handler.post(progressTicker);
+    }
+
+    public void onResumeUi() {
+        registerReceiverSafe();
+        syncFromService();
     }
 
     public void onPauseUi() {
-        handler.removeCallbacks(progressTicker);
+        unregisterReceiverSafe();
+        // DO NOT stop MusicPlaybackService — music continues playing in background & lock screen!
     }
 
     public void onDestroy() {
-        handler.removeCallbacks(progressTicker);
-        releasePlayer();
+        unregisterReceiverSafe();
+    }
+
+    private void registerReceiverSafe() {
+        if (receiverRegistered) return;
+        try {
+            IntentFilter filter = new IntentFilter(MusicPlaybackService.ACTION_STATE_CHANGED);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                activity.registerReceiver(stateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                activity.registerReceiver(stateReceiver, filter);
+            }
+            receiverRegistered = true;
+        } catch (Exception ignored) {}
+    }
+
+    private void unregisterReceiverSafe() {
+        if (!receiverRegistered) return;
+        try {
+            activity.unregisterReceiver(stateReceiver);
+        } catch (Exception ignored) {}
+        receiverRegistered = false;
+    }
+
+    private void syncFromService() {
+        MusicTrack cur = MusicPlaybackService.currentTrack;
+        if (cur == null) {
+            tvNowTitle.setText("Nothing playing yet");
+            tvNowArtist.setText("Tap a song to start Smart Radio");
+            btnPlay.setText("▶");
+            return;
+        }
+
+        tvNowTitle.setText(cur.title);
+        tvNowArtist.setText(cur.artist + " • " + cur.getBadgeText());
+        btnPlay.setText(MusicPlaybackService.isPlaying ? "❚❚" : "▶");
+
+        boolean liked = recommender.isLiked(cur);
+        btnLikeNow.setText(liked ? "♥" : "♡");
+        btnLikeNow.setBackgroundResource(liked ? R.drawable.bg_chip_spotify : R.drawable.bg_chip);
+
+        if (!isSeeking) {
+            int pos = Math.max(0, MusicPlaybackService.currentPositionMs);
+            int dur = Math.max(0, MusicPlaybackService.totalDurationMs);
+            tvElapsed.setText(formatTime(pos / 1000));
+            if (dur > 0) {
+                tvTotal.setText(formatTime(dur / 1000));
+                seekBar.setProgress((int) ((pos * 1000L) / dur));
+            }
+        }
+
+        if (MusicPlaybackService.currentArt != null) {
+            ivNowArt.setImageBitmap(MusicPlaybackService.currentArt);
+            lastArtTrackId = cur.id;
+        } else if (!cur.id.equals(lastArtTrackId)) {
+            ivNowArt.setImageDrawable(null);
+            lastArtTrackId = cur.id;
+        }
+
+        if (MusicPlaybackService.statusMessage != null && !MusicPlaybackService.statusMessage.isEmpty()
+                && (MusicPlaybackService.isPlaying || MusicPlaybackService.isBuffering)) {
+            tvStatus.setText(MusicPlaybackService.statusMessage);
+        }
     }
 
     private void bindViews() {
@@ -129,19 +180,6 @@ public class MusicUiController {
         progressBar = activity.findViewById(R.id.musicProgress);
         seekBar = activity.findViewById(R.id.sbMusic);
         btnLikeNow = activity.findViewById(R.id.btnMusicLikeNow);
-        final Button btnDlNow = activity.findViewById(R.id.btnMusicDownloadNow);
-        if (btnDlNow != null) {
-            btnDlNow.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (currentTrack == null) {
-                        Toast.makeText(activity, "Play or pick a song first", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    downloadTrackAsync(currentTrack, btnDlNow);
-                }
-            });
-        }
         btnRadio = activity.findViewById(R.id.btnMusicRadio);
         btnPlay = activity.findViewById(R.id.btnMusicPlay);
         btnRepeat = activity.findViewById(R.id.btnMusicRepeat);
@@ -149,6 +187,21 @@ public class MusicUiController {
         filterRow = activity.findViewById(R.id.musicFilterRow);
         categoryRow = activity.findViewById(R.id.musicCategoryRow);
         trackList = activity.findViewById(R.id.musicTrackList);
+
+        final Button btnDlNow = activity.findViewById(R.id.btnMusicDownloadNow);
+        if (btnDlNow != null) {
+            btnDlNow.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    MusicTrack cur = MusicPlaybackService.currentTrack;
+                    if (cur == null) {
+                        Toast.makeText(activity, "Play or pick a song first", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    downloadTrackAsync(cur, btnDlNow);
+                }
+            });
+        }
     }
 
     private void buildFilters() {
@@ -261,15 +314,25 @@ public class MusicUiController {
 
         btnPlay.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View v) { togglePlayPause(); }
+            public void onClick(View v) {
+                if (MusicPlaybackService.currentTrack == null && !currentPool.isEmpty()) {
+                    MusicPlaybackService.playTrack(activity, currentPool.get(0), currentPool, activeFilter);
+                } else {
+                    MusicPlaybackService.sendCommand(activity, MusicPlaybackService.ACTION_TOGGLE);
+                }
+            }
         });
         activity.findViewById(R.id.btnMusicNext).setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View v) { playNext(true); }
+            public void onClick(View v) {
+                MusicPlaybackService.sendCommand(activity, MusicPlaybackService.ACTION_NEXT);
+            }
         });
         activity.findViewById(R.id.btnMusicPrev).setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View v) { playPrevious(); }
+            public void onClick(View v) {
+                MusicPlaybackService.sendCommand(activity, MusicPlaybackService.ACTION_PREV);
+            }
         });
         btnRadio.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -290,8 +353,9 @@ public class MusicUiController {
         btnLikeNow.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (currentTrack == null) return;
-                boolean liked = recommender.toggleLike(currentTrack);
+                MusicTrack cur = MusicPlaybackService.currentTrack;
+                if (cur == null) return;
+                boolean liked = recommender.toggleLike(cur);
                 btnLikeNow.setText(liked ? "♥" : "♡");
                 btnLikeNow.setBackgroundResource(liked ? R.drawable.bg_chip_spotify : R.drawable.bg_chip);
             }
@@ -299,9 +363,9 @@ public class MusicUiController {
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser && player != null && isPrepared) {
-                    int dur = player.getDuration();
-                    if (dur > 0) tvElapsed.setText(formatTime((int) ((progress * (long) dur) / 1000000L)));
+                if (fromUser && MusicPlaybackService.totalDurationMs > 0) {
+                    int targetMs = (int) ((progress * (long) MusicPlaybackService.totalDurationMs) / 1000L);
+                    tvElapsed.setText(formatTime(targetMs / 1000));
                 }
             }
             @Override
@@ -309,9 +373,9 @@ public class MusicUiController {
             @Override
             public void onStopTrackingTouch(SeekBar sb) {
                 isSeeking = false;
-                if (player != null && isPrepared) {
-                    int dur = player.getDuration();
-                    if (dur > 0) player.seekTo((int) ((sb.getProgress() * (long) dur) / 1000L));
+                if (MusicPlaybackService.totalDurationMs > 0) {
+                    int targetMs = (int) ((sb.getProgress() * (long) MusicPlaybackService.totalDurationMs) / 1000L);
+                    MusicPlaybackService.seekTo(activity, targetMs);
                 }
             }
         });
@@ -365,7 +429,7 @@ public class MusicUiController {
                         String target = (corrected != null && !corrected.isEmpty()) ? corrected : query;
                         MusicSources.rankByFuzzyRelevance(tracks, query, target);
                     } else {
-                        tracks = recommender.rankTracks(tracks, currentTrack);
+                        tracks = recommender.rankTracks(tracks, MusicPlaybackService.currentTrack);
                     }
                 }
 
@@ -452,9 +516,7 @@ public class MusicUiController {
         dlBtn.setLayoutParams(dlp);
         dlBtn.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View v) {
-                downloadTrackAsync(t, dlBtn);
-            }
+            public void onClick(View v) { downloadTrackAsync(t, dlBtn); }
         });
         row.addView(dlBtn);
 
@@ -484,16 +546,16 @@ public class MusicUiController {
         spBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                try {
-                    activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(t.getSpotifySearchUrl())));
-                } catch (Exception ignored) {}
+                try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(t.getSpotifySearchUrl()))); } catch (Exception ignored) {}
             }
         });
         row.addView(spBtn);
 
         row.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View v) { playTrack(t, true); }
+            public void onClick(View v) {
+                MusicPlaybackService.playTrack(activity, t, currentPool, activeFilter);
+            }
         });
         trackList.addView(row);
 
@@ -515,184 +577,6 @@ public class MusicUiController {
                     });
                 }
             }).start();
-        }
-    }
-
-    private void playTrack(final MusicTrack t, boolean pushHistory) {
-        if (t == null || t.streamUrl.isEmpty()) return;
-        if (pushHistory && currentTrack != null && !currentTrack.id.equals(t.id)) {
-            history.add(currentTrack);
-            if (history.size() > 40) history.remove(0);
-        }
-
-        currentTrack = t;
-        recommender.recordPlayStart(t);
-
-        tvNowTitle.setText(t.title);
-        tvNowArtist.setText(t.artist + " • " + t.getBadgeText());
-        boolean liked = recommender.isLiked(t);
-        btnLikeNow.setText(liked ? "♥" : "♡");
-        btnLikeNow.setBackgroundResource(liked ? R.drawable.bg_chip_spotify : R.drawable.bg_chip);
-        seekBar.setProgress(0);
-        tvElapsed.setText("0:00");
-        tvTotal.setText(t.durationSeconds > 0 ? formatTime(t.durationSeconds) : "--:--");
-        ivNowArt.setImageDrawable(null);
-        tvStatus.setText("Buffering: " + t.title + "...");
-
-        if (t.artworkUrl != null && !t.artworkUrl.isEmpty()) {
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    byte[] bytes = sources.downloadBytes(t.artworkUrl, 8000);
-                    if (bytes == null || bytes.length < 400) return;
-                    final Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                    if (bmp == null) return;
-                    activity.runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (currentTrack != null && t.artworkUrl.equals(currentTrack.artworkUrl)) {
-                                ivNowArt.setImageBitmap(bmp);
-                            } else {
-                                bmp.recycle();
-                            }
-                        }
-                    });
-                }
-            }).start();
-        }
-
-        final int myPlayToken = playToken.incrementAndGet();
-        releasePlayer();
-        btnPlay.setText("▶");
-
-        if (t.isLocal) {
-            startLocalPlayback(t, t.streamUrl);
-            return;
-        }
-
-        tvStatus.setText("Loading \"" + t.title + "\"...");
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                final java.io.File cached = sources.downloadTrackToCache(activity, t);
-                activity.runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (myPlayToken != playToken.get()) return;
-                        if (cached == null || !cached.exists()) {
-                            tvStatus.setText("Could not load audio stream — try another track.");
-                            return;
-                        }
-                        startLocalPlayback(t, cached.getAbsolutePath());
-                    }
-                });
-            }
-        }).start();
-    }
-
-    private void startLocalPlayback(final MusicTrack t, String localPath) {
-        releasePlayer();
-        try {
-            player = new MediaPlayer();
-            player.setAudioAttributes(new AudioAttributes.Builder()
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .build());
-            if (localPath.startsWith("content://")) {
-                player.setDataSource(activity, Uri.parse(localPath));
-            } else {
-                player.setDataSource(localPath);
-            }
-            player.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
-                @Override
-                public void onPrepared(MediaPlayer mp) {
-                    isPrepared = true;
-                    mp.start();
-                    btnPlay.setText("❚❚");
-                    int dur = mp.getDuration();
-                    if (dur > 0) tvTotal.setText(formatTime(dur / 1000));
-                    tvStatus.setText("Playing: " + t.title + " — " + t.artist);
-                }
-            });
-            player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
-                @Override
-                public void onCompletion(MediaPlayer mp) {
-                    if (currentTrack != null) recommender.recordPlayCompleted(currentTrack);
-                    int rpt = recommender.getRepeatMode();
-                    if (rpt == 2) {
-                        mp.seekTo(0);
-                        mp.start();
-                    } else if (rpt == 0) {
-                        btnPlay.setText("▶");
-                    } else {
-                        playNext(false);
-                    }
-                }
-            });
-            player.setOnErrorListener(new MediaPlayer.OnErrorListener() {
-                @Override
-                public boolean onError(MediaPlayer mp, int what, int extra) {
-                    btnPlay.setText("▶");
-                    tvStatus.setText("Playback error (" + what + "/" + extra + ")");
-                    return true;
-                }
-            });
-            player.prepareAsync();
-        } catch (Exception e) {
-            tvStatus.setText("Playback error: " + e.getMessage());
-        }
-    }
-
-    private void togglePlayPause() {
-        if (currentTrack == null) {
-            if (!currentPool.isEmpty()) playTrack(currentPool.get(0), false);
-            return;
-        }
-        if (player != null && isPrepared) {
-            if (player.isPlaying()) {
-                player.pause();
-                btnPlay.setText("▶");
-            } else {
-                player.start();
-                btnPlay.setText("❚❚");
-            }
-        }
-    }
-
-    private void playNext(boolean userSkipped) {
-        if (userSkipped && currentTrack != null && player != null && isPrepared) {
-            try {
-                int pos = player.getCurrentPosition();
-                int dur = player.getDuration();
-                if (dur > 10000 && pos < Math.min(25000, dur / 4)) {
-                    recommender.recordEarlySkip(currentTrack);
-                }
-            } catch (Exception ignored) {}
-        }
-        if (currentPool.isEmpty()) return;
-
-        MusicTrack next;
-        if (recommender.isSmartRadioEnabled()) {
-            next = recommender.pickNextTrack(currentPool, currentTrack, activeFilter);
-        } else {
-            int idx = -1;
-            for (int i = 0; i < currentPool.size(); i++) {
-                if (currentTrack != null && currentPool.get(i).id.equals(currentTrack.id)) {
-                    idx = i;
-                    break;
-                }
-            }
-            next = currentPool.get((idx + 1) % currentPool.size());
-        }
-        if (next != null) playTrack(next, true);
-    }
-
-    private void playPrevious() {
-        if (!history.isEmpty()) {
-            MusicTrack prev = history.remove(history.size() - 1);
-            playTrack(prev, false);
-        } else if (player != null && isPrepared) {
-            player.seekTo(0);
         }
     }
 
@@ -724,15 +608,6 @@ public class MusicUiController {
                 });
             }
         }).start();
-    }
-
-    private void releasePlayer() {
-        isPrepared = false;
-        if (player != null) {
-            try { player.stop(); } catch (Exception ignored) {}
-            try { player.release(); } catch (Exception ignored) {}
-            player = null;
-        }
     }
 
     private void requestAudioPermissionIfNeeded() {

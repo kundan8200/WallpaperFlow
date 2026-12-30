@@ -1,13 +1,13 @@
 {
   "pc": {
-    "version": "1.8.0",
+    "version": "1.9.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.exe",
-    "notes": "Smart typo-tolerant fuzzy song search with auto spell-correction and related songs, plus fixed relevance ranking for song-name searches."
+    "notes": "Auto update popup on launch, true background music playback service on Android, and live lock-screen MediaSession song progress bar & controls!"
   },
   "android": {
-    "versionCode": 9,
-    "versionName": "1.8.0",
+    "versionCode": 10,
+    "versionName": "1.9.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.apk",
-    "notes": "Smart typo-tolerant fuzzy song search with auto spell-correction and related songs, plus fixed relevance ranking for song-name searches."
+    "notes": "Auto update popup on launch, true background music playback service, and live lock-screen MediaSession song progress bar & controls!"
   }
 }

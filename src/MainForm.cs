@@ -280,6 +280,36 @@ namespace WallpaperFlow
             {
                 _trayIcon.ShowBalloonTip(2500, "WallpaperFlow is running", string.Format("Changing wallpaper every {0} min in the background.", _settings.IntervalMinutes), ToolTipIcon.Info);
             }
+
+            // Silently check for GitHub updates on launch & pop up if a newer release is available
+            CheckForUpdateSilently(startInBackground);
+        }
+
+        private void CheckForUpdateSilently(bool backgroundLaunch)
+        {
+            string url = _settings.UpdateUrl;
+            if (string.IsNullOrEmpty(url)) return;
+            ThreadPool.QueueUserWorkItem(state =>
+            {
+                UpdateInfo info = AppUpdater.CheckForUpdates(url);
+                if (info != null && info.HasUpdate)
+                {
+                    SafeInvoke(() =>
+                    {
+                        if (backgroundLaunch && !Visible)
+                        {
+                            if (_trayIcon != null)
+                            {
+                                _trayIcon.ShowBalloonTip(3500, "WallpaperFlow Update Available", string.Format("v{0} is ready! Open WallpaperFlow to update.", info.LatestVersion), ToolTipIcon.Info);
+                            }
+                        }
+                        else
+                        {
+                            OpenUpdateDialog();
+                        }
+                    });
+                }
+            });
         }
 
         protected override void SetVisibleCore(bool value)

@@ -20,9 +20,9 @@ namespace WallpaperFlow
 
     public static class AppUpdater
     {
-        public const string CurrentVersion = "1.8.0";
+        public const string CurrentVersion = "1.9.0";
         public const string DefaultUpdateUrl = "https://api.github.com/repos/kundan8200/WallpaperFlow/releases/latest";
-        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/1.8";
+        private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WallpaperFlow/1.9";
 
         public static UpdateInfo CheckForUpdates(string manifestOrRepoUrl)
         {
