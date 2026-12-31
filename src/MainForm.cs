@@ -19,38 +19,48 @@ namespace WallpaperFlow
 
         public RoundedPanel()
         {
-            CornerRadius = 12;
-            BorderColor = System.Drawing.Color.FromArgb(108, 88, 184);
-            FillColor = System.Drawing.Color.FromArgb(30, 23, 58);
+            CornerRadius = 14;
+            BorderColor = System.Drawing.Color.FromArgb(95, 255, 255, 255);
+            FillColor = System.Drawing.Color.FromArgb(32, 255, 255, 255);
             DoubleBuffered = true;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true);
             BackColor = System.Drawing.Color.Transparent;
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
+            if (Width <= 3 || Height <= 3) return;
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            System.Drawing.Color outer = (Parent != null && Parent.BackColor.A == 255) ? Parent.BackColor : System.Drawing.Color.FromArgb(18, 14, 36);
+            System.Drawing.Color outer = (Parent != null && Parent.BackColor.A == 255) ? Parent.BackColor : System.Drawing.Color.FromArgb(12, 10, 28);
             using (SolidBrush bg = new SolidBrush(outer)) e.Graphics.FillRectangle(bg, ClientRectangle);
 
-            RectangleF sh = new RectangleF(3f, 3f, Width - 3.5f, Height - 3.5f);
-            using (GraphicsPath sp = IconHelper.CreateRoundedRect(sh, CornerRadius))
-            using (SolidBrush sb = new SolidBrush(System.Drawing.Color.FromArgb(9, 6, 20))) e.Graphics.FillPath(sb, sp);
-
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 4f, Height - 4f);
+            // Soft frosted glass gradient sheen
+            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 2f, Height - 2f);
             using (GraphicsPath path = IconHelper.CreateRoundedRect(rect, CornerRadius))
-            using (SolidBrush fill = new SolidBrush(FillColor)) e.Graphics.FillPath(fill, path);
+            using (System.Drawing.Drawing2D.LinearGradientBrush glass = new System.Drawing.Drawing2D.LinearGradientBrush(
+                rect,
+                System.Drawing.Color.FromArgb(52, 255, 255, 255),
+                System.Drawing.Color.FromArgb(18, 120, 140, 255),
+                LinearGradientMode.ForwardDiagonal))
+            {
+                e.Graphics.FillPath(glass, path);
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 4f, Height - 4f);
+            RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 2f, Height - 2f);
             using (GraphicsPath path = IconHelper.CreateRoundedRect(rect, CornerRadius))
             {
                 if (BorderColor.A > 0)
                 {
-                    using (System.Drawing.Pen pen = new System.Drawing.Pen(BorderColor, 2f)) e.Graphics.DrawPath(pen, path);
+                    using (System.Drawing.Pen pen = new System.Drawing.Pen(BorderColor, 1.4f)) e.Graphics.DrawPath(pen, path);
+                }
+                // Crisp specular top glass highlight line
+                using (System.Drawing.Pen sheen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(95, 255, 255, 255), 1.2f))
+                {
+                    e.Graphics.DrawLine(sheen, CornerRadius, 1.5f, Math.Max(CornerRadius, Width - CornerRadius), 1.5f);
                 }
             }
         }
@@ -129,16 +139,20 @@ namespace WallpaperFlow
 
     public class MainForm : Form
     {
-        private readonly System.Drawing.Color _bgColor = System.Drawing.Color.FromArgb(18, 14, 36);
-        private readonly System.Drawing.Color _cardColor = System.Drawing.Color.FromArgb(30, 23, 58);
-        private readonly System.Drawing.Color _rowColor = System.Drawing.Color.FromArgb(36, 28, 70);
-        private readonly System.Drawing.Color _inputBg = System.Drawing.Color.FromArgb(40, 31, 77);
-        private readonly System.Drawing.Color _textPrimary = System.Drawing.Color.FromArgb(255, 248, 254);
-        private readonly System.Drawing.Color _textSecondary = System.Drawing.Color.FromArgb(194, 184, 232);
-        private readonly System.Drawing.Color _pink = System.Drawing.Color.FromArgb(255, 79, 163);
-        private readonly System.Drawing.Color _cyan = System.Drawing.Color.FromArgb(56, 232, 255);
-        private readonly System.Drawing.Color _mint = System.Drawing.Color.FromArgb(25, 195, 125);
+        private readonly System.Drawing.Color _bgColor = System.Drawing.Color.FromArgb(12, 10, 28);
+        private readonly System.Drawing.Color _cardColor = System.Drawing.Color.FromArgb(30, 26, 62);
+        private readonly System.Drawing.Color _rowColor = System.Drawing.Color.FromArgb(36, 30, 74);
+        private readonly System.Drawing.Color _inputBg = System.Drawing.Color.FromArgb(44, 36, 86);
+        private readonly System.Drawing.Color _textPrimary = System.Drawing.Color.FromArgb(255, 255, 255);
+        private readonly System.Drawing.Color _textSecondary = System.Drawing.Color.FromArgb(212, 206, 240);
+        private readonly System.Drawing.Color _pink = System.Drawing.Color.FromArgb(255, 93, 177);
+        private readonly System.Drawing.Color _cyan = System.Drawing.Color.FromArgb(75, 232, 255);
+        private readonly System.Drawing.Color _mint = System.Drawing.Color.FromArgb(40, 210, 150);
         private readonly System.Drawing.Color _gold = System.Drawing.Color.FromArgb(255, 209, 102);
+
+        private double _animPhase = 0.0;
+        private System.Windows.Forms.Timer _animTimer;
+        private Panel _visualizerPanel;
 
         private readonly AppSettings _settings;
         private readonly MusicTasteProfile _profile;
@@ -246,6 +260,19 @@ namespace WallpaperFlow
             _progressTimer.Interval = 500;
             _progressTimer.Tick += OnProgressTick;
 
+            _animTimer = new System.Windows.Forms.Timer();
+            _animTimer.Interval = 55;
+            _animTimer.Tick += (s, e) =>
+            {
+                _animPhase += 0.14;
+                if (Visible && WindowState != FormWindowState.Minimized)
+                {
+                    Invalidate(new Rectangle(0, 0, Width, 74));
+                    if (_visualizerPanel != null && _isPlaying) _visualizerPanel.Invalidate();
+                }
+            };
+            _animTimer.Start();
+
             InitializeWindow();
             BuildUi();
             BuildTrayIcon();
@@ -267,29 +294,27 @@ namespace WallpaperFlow
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            base.OnPaintBackground(e);
+            if (ClientRectangle.Width <= 0 || ClientRectangle.Height <= 0) return;
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (System.Drawing.Drawing2D.LinearGradientBrush sky = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, Width, 74), System.Drawing.Color.FromArgb(46, 20, 82), _bgColor, LinearGradientMode.Vertical))
+            using (System.Drawing.Drawing2D.LinearGradientBrush baseBg = new System.Drawing.Drawing2D.LinearGradientBrush(
+                ClientRectangle, System.Drawing.Color.FromArgb(10, 8, 26), System.Drawing.Color.FromArgb(18, 12, 46), LinearGradientMode.ForwardDiagonal))
             {
-                g.FillRectangle(sky, new Rectangle(0, 0, Width, 74));
+                g.FillRectangle(baseBg, ClientRectangle);
             }
-            using (SolidBrush petal = new SolidBrush(System.Drawing.Color.FromArgb(80, 255, 130, 195)))
-            {
-                g.FillEllipse(petal, 232, 10, 8, 5);
-                g.FillEllipse(petal, 650, 52, 7, 4);
-                g.FillEllipse(petal, 882, 22, 8, 5);
-            }
-            using (SolidBrush star = new SolidBrush(System.Drawing.Color.FromArgb(145, 255, 240, 254)))
-            {
-                g.FillEllipse(star, 248, 48, 3, 3);
-                g.FillEllipse(star, 672, 14, 3, 3);
-                g.FillEllipse(star, 892, 54, 2, 2);
-            }
-            using (System.Drawing.Pen div = new System.Drawing.Pen(System.Drawing.Color.FromArgb(140, 255, 79, 163), 2f))
-            {
-                g.DrawLine(div, 0, 66, Width, 66);
-            }
+            // Animated glowing aurora orbs
+            float x1 = (float)(Width * (0.20 + 0.16 * Math.Sin(_animPhase * 0.35)));
+            float y1 = (float)(32 + 12 * Math.Cos(_animPhase * 0.25));
+            using (SolidBrush orb1 = new SolidBrush(System.Drawing.Color.FromArgb(65, 255, 79, 163)))
+                g.FillEllipse(orb1, x1 - 160, y1 - 80, 320, 160);
+
+            float x2 = (float)(Width * (0.78 + 0.14 * Math.Cos(_animPhase * 0.30)));
+            float y2 = (float)(38 + 10 * Math.Sin(_animPhase * 0.28));
+            using (SolidBrush orb2 = new SolidBrush(System.Drawing.Color.FromArgb(55, 56, 232, 255)))
+                g.FillEllipse(orb2, x2 - 150, y2 - 80, 300, 160);
+
+            using (System.Drawing.Pen div = new System.Drawing.Pen(System.Drawing.Color.FromArgb(90, 255, 255, 255), 1.2f))
+                g.DrawLine(div, 0, 68, Width, 68);
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -750,8 +775,32 @@ namespace WallpaperFlow
             };
             deck.Controls.Add(_volumeBar);
 
-            _lblNowStatus = new Label { Text = "Ready • Full-length ad-free music", ForeColor = _cyan, BackColor = _cardColor, Location = new Point(682, 54), Size = new Size(170, 32), Font = new Font("Segoe UI", 7.75f), AutoEllipsis = true };
+            _lblNowStatus = new Label { Text = "Ready • Glass Aurora Music", ForeColor = _cyan, BackColor = _cardColor, Location = new Point(682, 46), Size = new Size(124, 38), Font = new Font("Segoe UI", 7.75f), AutoEllipsis = true };
             deck.Controls.Add(_lblNowStatus);
+
+            _visualizerPanel = new Panel { Location = new Point(808, 48), Size = new Size(46, 36), BackColor = _cardColor };
+            _visualizerPanel.Paint += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                int bars = 6;
+                float bw = 5f, gap = 2.8f;
+                using (System.Drawing.Drawing2D.LinearGradientBrush br = new System.Drawing.Drawing2D.LinearGradientBrush(
+                    new Rectangle(0, 0, 46, 36), _cyan, _pink, LinearGradientMode.Vertical))
+                {
+                    for (int i = 0; i < bars; i++)
+                    {
+                        double ratio = _isPlaying
+                            ? (0.22 + 0.78 * (0.5 + 0.5 * Math.Sin(_animPhase * 1.45 + i * 1.1)))
+                            : 0.18;
+                        float bh = (float)Math.Max(bw, 34 * ratio);
+                        float x = i * (bw + gap);
+                        using (GraphicsPath bp = IconHelper.CreateRoundedRect(new RectangleF(x, 34 - bh, bw, bh), 2.5f))
+                            g.FillPath(br, bp);
+                    }
+                }
+            };
+            deck.Controls.Add(_visualizerPanel);
         }
 
         private void BuildTrayIcon()
@@ -1435,7 +1484,7 @@ namespace WallpaperFlow
         private void ExitApplication()
         {
             _isExiting = true;
-            try { _progressTimer.Stop(); _progressTimer.Dispose(); _player.Stop(); _player.Close(); } catch { }
+            try { _progressTimer.Stop(); _progressTimer.Dispose(); if (_animTimer != null) { _animTimer.Stop(); _animTimer.Dispose(); } _player.Stop(); _player.Close(); } catch { }
             if (_trayIcon != null) { _trayIcon.Visible = false; _trayIcon.Dispose(); }
             foreach (Image img in _loadedArt) { try { img.Dispose(); } catch { } }
             Application.Exit();

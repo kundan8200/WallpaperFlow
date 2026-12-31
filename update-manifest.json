@@ -1,13 +1,13 @@
 {
   "pc": {
-    "version": "3.0.0",
+    "version": "3.1.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.exe",
-    "notes": "MAJOR v3.0.0 — Pure Real Music Player! Removed wallpaper system completely. Added Playlists, Up Next Queue, Recently Played, Sleep Timer, Playback Speed (0.75x-2x), Keyboard Shortcuts, Shuffle, Mute, strict Call-Recording block, and 2D Anime UI!"
+    "notes": "Frosted Glassmorphism theme + Live Animations! Drifting aurora glow backdrop, specular glass cards & buttons, animated dancing equalizer visualizer, smooth tab slide/fade transitions, staggered song-row animations, springy button taps, and album art pulse!"
   },
   "android": {
-    "versionCode": 15,
-    "versionName": "3.0.0",
+    "versionCode": 16,
+    "versionName": "3.1.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.apk",
-    "notes": "MAJOR v3.0.0 — Pure Real Music Player! Removed wallpaper system completely. Added Hardware Equalizer (8 presets), Bass Boost slider, Playback Speed (0.75x-2x), Sleep Timer, Custom Playlists, Up Next Queue, Recently Played, Headphone Unplug Pause, Lock Screen Progress Bar, strict Call-Recording block, and 2D Anime UI!"
+    "notes": "Frosted Glassmorphism theme + Live Animations! Drifting aurora glow backdrop, specular glass cards & buttons, animated dancing equalizer visualizer, smooth tab slide/fade transitions, staggered song-row animations, springy button taps, and album art pulse!"
   }
 }

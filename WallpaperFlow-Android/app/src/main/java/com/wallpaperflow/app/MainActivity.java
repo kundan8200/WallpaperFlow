@@ -66,9 +66,11 @@ public class MainActivity extends Activity {
 
     // Now Playing deck
     private ImageView ivNowArt;
+    private MiniVisualizerView miniVisualizer;
     private TextView tvNowTitle, tvNowArtist, tvNowStatus, tvElapsed, tvTotal;
     private SeekBar sbMusic;
     private Button btnShuffle, btnPlayPause, btnRepeat, btnLikeNow;
+    private android.animation.ObjectAnimator artPulseX, artPulseY;
 
     // Discover
     private EditText etSearch;
@@ -153,6 +155,7 @@ public class MainActivity extends Activity {
         pageSettings = findViewById(R.id.pageSettings);
 
         ivNowArt = findViewById(R.id.ivNowArt);
+        miniVisualizer = findViewById(R.id.miniVisualizer);
         tvNowTitle = findViewById(R.id.tvNowTitle);
         tvNowArtist = findViewById(R.id.tvNowArtist);
         tvNowStatus = findViewById(R.id.tvNowStatus);
@@ -272,6 +275,7 @@ public class MainActivity extends Activity {
 
         btnPlayPause.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                animatePress(v);
                 if (MusicPlaybackService.currentTrack == null && !discoverPool.isEmpty()) {
                     MusicPlaybackService.playTrack(MainActivity.this, discoverPool.get(0), discoverPool, activeLang);
                 } else {
@@ -279,8 +283,8 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        findViewById(R.id.btnNext).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { MusicPlaybackService.sendCommand(MainActivity.this, MusicPlaybackService.ACTION_NEXT); } });
-        findViewById(R.id.btnPrev).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { MusicPlaybackService.sendCommand(MainActivity.this, MusicPlaybackService.ACTION_PREV); } });
+        findViewById(R.id.btnNext).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { animatePress(v); MusicPlaybackService.sendCommand(MainActivity.this, MusicPlaybackService.ACTION_NEXT); } });
+        findViewById(R.id.btnPrev).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { animatePress(v); MusicPlaybackService.sendCommand(MainActivity.this, MusicPlaybackService.ACTION_PREV); } });
         btnShuffle.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 recommender.setShuffleEnabled(!recommender.isShuffleEnabled());
@@ -404,16 +408,36 @@ public class MainActivity extends Activity {
         btnRepeat.setBackgroundResource(rpt == 0 ? R.drawable.bg_chip : R.drawable.bg_chip_spotify);
     }
 
+    private void animatePress(View v) {
+        if (v == null) return;
+        v.animate().cancel();
+        v.setScaleX(0.92f);
+        v.setScaleY(0.92f);
+        v.animate().scaleX(1f).scaleY(1f).setDuration(180L).setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+    }
+
     private void switchTab(int idx) {
         activeTab = idx;
-        pageDiscover.setVisibility(idx == 0 ? View.VISIBLE : View.GONE);
-        pageLibrary.setVisibility(idx == 1 ? View.VISIBLE : View.GONE);
-        pageQueue.setVisibility(idx == 2 ? View.VISIBLE : View.GONE);
-        pageSettings.setVisibility(idx == 3 ? View.VISIBLE : View.GONE);
-        btnTabDiscover.setBackgroundResource(idx == 0 ? R.drawable.bg_chip_spotify : R.drawable.bg_chip);
-        btnTabLibrary.setBackgroundResource(idx == 1 ? R.drawable.bg_chip_active : R.drawable.bg_chip);
-        btnTabQueue.setBackgroundResource(idx == 2 ? R.drawable.bg_chip_active : R.drawable.bg_chip);
-        btnTabSettings.setBackgroundResource(idx == 3 ? R.drawable.bg_chip_active : R.drawable.bg_chip);
+        LinearLayout[] pages = new LinearLayout[]{pageDiscover, pageLibrary, pageQueue, pageSettings};
+        for (int i = 0; i < pages.length; i++) {
+            if (i == idx) {
+                pages[i].setVisibility(View.VISIBLE);
+                pages[i].setAlpha(0f);
+                pages[i].setTranslationY(24f);
+                pages[i].animate().alpha(1f).translationY(0f).setDuration(260L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            } else {
+                pages[i].setVisibility(View.GONE);
+            }
+        }
+        Button[] tabs = new Button[]{btnTabDiscover, btnTabLibrary, btnTabQueue, btnTabSettings};
+        for (int i = 0; i < tabs.length; i++) {
+            if (i == idx) {
+                tabs[i].setBackgroundResource(i == 0 ? R.drawable.bg_chip_spotify : R.drawable.bg_chip_active);
+                animatePress(tabs[i]);
+            } else {
+                tabs[i].setBackgroundResource(R.drawable.bg_chip);
+            }
+        }
         if (idx == 1) { buildLibraryNav(); renderLibrary(); }
         if (idx == 2) renderQueue();
     }
@@ -433,6 +457,8 @@ public class MainActivity extends Activity {
         tvNowArtist.setText(cur.artist + " • " + cur.getBadgeText());
         tvNowStatus.setText(MusicPlaybackService.statusMessage);
         btnPlayPause.setText(MusicPlaybackService.isPlaying ? "❚❚" : "▶");
+        if (miniVisualizer != null) miniVisualizer.setPlaying(MusicPlaybackService.isPlaying);
+        updateArtPulseAnimation(MusicPlaybackService.isPlaying);
         boolean liked = recommender.isLiked(cur);
         btnLikeNow.setText(liked ? "♥ Liked" : "♡ Like");
         btnLikeNow.setBackgroundResource(liked ? R.drawable.bg_chip_active : R.drawable.bg_chip);
@@ -658,6 +684,10 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { MusicPlaybackService.playTrack(MainActivity.this, t, pool, activeLang); }
         });
         host.addView(row);
+        int idxInHost = host.getChildCount() - 1;
+        row.setAlpha(0f);
+        row.setTranslationY(22f);
+        row.animate().alpha(1f).translationY(0f).setStartDelay(Math.min(idxInHost * 28L, 280L)).setDuration(240L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
 
         if (t.artworkUrl != null && !t.artworkUrl.isEmpty()) {
             new Thread(new Runnable() {
@@ -859,6 +889,25 @@ public class MainActivity extends Activity {
 
     private void hideKeyboard() {
         try { InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); if (imm != null && etSearch != null) imm.hideSoftInputFromWindow(etSearch.getWindowToken(), 0); } catch (Exception ignored) {}
+    }
+
+    private void updateArtPulseAnimation(boolean playing) {
+        if (ivNowArt == null) return;
+        if (playing) {
+            if (artPulseX == null) {
+                artPulseX = android.animation.ObjectAnimator.ofFloat(ivNowArt, "scaleX", 1f, 1.06f, 1f);
+                artPulseX.setDuration(1400L);
+                artPulseX.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                artPulseY = android.animation.ObjectAnimator.ofFloat(ivNowArt, "scaleY", 1f, 1.06f, 1f);
+                artPulseY.setDuration(1400L);
+                artPulseY.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            }
+            if (!artPulseX.isStarted()) { artPulseX.start(); artPulseY.start(); }
+        } else {
+            if (artPulseX != null && artPulseX.isStarted()) { artPulseX.cancel(); artPulseY.cancel(); }
+            ivNowArt.setScaleX(1f);
+            ivNowArt.setScaleY(1f);
+        }
     }
 
     private static String formatTime(int seconds) {
