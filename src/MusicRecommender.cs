@@ -52,9 +52,21 @@ namespace WallpaperFlow
             if (track == null || string.IsNullOrEmpty(track.Id)) return;
             _profile.RecentTrackIds.Remove(track.Id);
             _profile.RecentTrackIds.Insert(0, track.Id);
-            while (_profile.RecentTrackIds.Count > 25)
+            while (_profile.RecentTrackIds.Count > 30)
             {
                 _profile.RecentTrackIds.RemoveAt(_profile.RecentTrackIds.Count - 1);
+            }
+            for (int i = _profile.RecentTracksCache.Count - 1; i >= 0; i--)
+            {
+                if (_profile.RecentTracksCache[i] != null && string.Equals(_profile.RecentTracksCache[i].Id, track.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    _profile.RecentTracksCache.RemoveAt(i);
+                }
+            }
+            _profile.RecentTracksCache.Insert(0, track);
+            while (_profile.RecentTracksCache.Count > 35)
+            {
+                _profile.RecentTracksCache.RemoveAt(_profile.RecentTracksCache.Count - 1);
             }
             _profile.Save();
         }

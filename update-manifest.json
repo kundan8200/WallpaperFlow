@@ -1,13 +1,13 @@
 {
   "pc": {
-    "version": "2.3.0",
+    "version": "3.0.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.exe",
-    "notes": "Privacy update: strictly excludes call recordings, voice memos, sound recorder folders, WhatsApp voice notes, ringtones, alarms, and notifications from local music scanning."
+    "notes": "MAJOR v3.0.0 — Pure Real Music Player! Removed wallpaper system completely. Added Playlists, Up Next Queue, Recently Played, Sleep Timer, Playback Speed (0.75x-2x), Keyboard Shortcuts, Shuffle, Mute, strict Call-Recording block, and 2D Anime UI!"
   },
   "android": {
-    "versionCode": 14,
-    "versionName": "2.3.0",
+    "versionCode": 15,
+    "versionName": "3.0.0",
     "downloadUrl": "https://github.com/kundan8200/WallpaperFlow/releases/latest/download/WallpaperFlow.apk",
-    "notes": "Privacy update: strictly excludes call recordings, voice memos, sound recorder folders, WhatsApp voice notes, ringtones, alarms, and notifications from phone storage scanning."
+    "notes": "MAJOR v3.0.0 — Pure Real Music Player! Removed wallpaper system completely. Added Hardware Equalizer (8 presets), Bass Boost slider, Playback Speed (0.75x-2x), Sleep Timer, Custom Playlists, Up Next Queue, Recently Played, Headphone Unplug Pause, Lock Screen Progress Bar, strict Call-Recording block, and 2D Anime UI!"
   }
 }
