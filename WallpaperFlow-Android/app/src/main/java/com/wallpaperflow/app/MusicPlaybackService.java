@@ -199,7 +199,7 @@ public class MusicPlaybackService extends Service {
     }
 
     private void initMediaSession() {
-        mediaSession = new MediaSession(this, "WallpaperFlowMusic");
+        mediaSession = new MediaSession(this, "YUMEMusic");
         mediaSession.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { resumeInternal(); }
             @Override public void onPause() { pauseInternal(); }

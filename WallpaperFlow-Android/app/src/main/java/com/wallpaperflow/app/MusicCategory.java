@@ -1,5 +1,6 @@
 package com.wallpaperflow.app;
 
+// Backwards-compatible category helper aligned with YUME's 30-mood universe.
 public class MusicCategory {
     public final String id;
     public final String displayName;
@@ -26,6 +27,10 @@ public class MusicCategory {
         if ("Punjabi".equalsIgnoreCase(lang)) return punjabiQuery;
         if ("Gujarati".equalsIgnoreCase(lang)) return gujaratiQuery;
         if ("English".equalsIgnoreCase(lang)) return englishQuery;
+        YumeData.LanguageItem li = YumeData.findLanguage(lang);
+        if (li != null && li.name.equalsIgnoreCase(lang)) {
+            return (allQuery == null || allQuery.isEmpty()) ? li.defaultQuery : (li.name.toLowerCase() + " " + allQuery);
+        }
         return allQuery;
     }
 
@@ -36,7 +41,8 @@ public class MusicCategory {
             new MusicCategory("workout", "Workout", "workout", "gym hindi", "punjabi bass", "gujarati dj", "workout", new String[]{"workout", "gym", "bass", "energy", "fitness", "power", "pump"}),
             new MusicCategory("romantic", "Romantic", "romantic", "romantic hindi", "punjabi love", "gujarati love", "love song", new String[]{"romantic", "love", "pyar", "ishq", "dil", "heart", "mohabbat", "prem"}),
             new MusicCategory("sad", "Sad", "sad song", "sad hindi", "sad punjabi", "gujarati sad", "sad ballad", new String[]{"sad", "alone", "broken", "heartbreak", "cry", "dard", "bewafa", "judaai"}),
-            new MusicCategory("lofi", "Lo-fi", "lofi", "lofi hindi", "lofi punjabi", "gujarati lofi", "lofi chill", new String[]{"lofi", "lo-fi", "study", "slowed", "reverb"}),
+            new MusicCategory("lofi", "Lo-Fi", "lofi", "lofi hindi", "lofi punjabi", "gujarati lofi", "lofi chill", new String[]{"lofi", "lo-fi", "study", "slowed", "reverb"}),
+            new MusicCategory("anime", "Anime OST", "anime opening", "anime hindi", "anime remix", "anime", "anime soundtrack", new String[]{"anime", "jpop", "j-pop", "ost", "opening", "ending", "tokyo", "sakura"}),
             new MusicCategory("remix", "DJ / Remix", "dj remix", "hindi remix", "punjabi remix", "gujarati remix", "edm remix", new String[]{"remix", "dj", "edm", "drop", "mashup", "trap", "mix"}),
             new MusicCategory("chill", "Chill", "chill", "chill hindi", "chill punjabi", "gujarati", "chill acoustic", new String[]{"chill", "relax", "acoustic", "calm", "evening", "soft"}),
             new MusicCategory("dance", "Bhangra", "punjabi bhangra", "bollywood dance", "punjabi bhangra", "dandiya", "club dance", new String[]{"bhangra", "dhol", "dance", "groove", "nach", "disco"}),
@@ -45,15 +51,11 @@ public class MusicCategory {
             new MusicCategory("devotional", "Devotional", "bhajan", "bhajan", "shabad", "gujarati bhajan", "gospel", new String[]{"bhajan", "aarti", "mantra", "shabad", "kirtan", "devotional", "gospel", "shiv", "krishna", "mataji", "ambe"})
     };
 
-    public static MusicCategory[] getAll() {
-        return ALL;
-    }
+    public static MusicCategory[] getAll() { return ALL; }
 
     public static MusicCategory findById(String id) {
         if (id != null && !id.isEmpty()) {
-            for (MusicCategory c : ALL) {
-                if (c.id.equalsIgnoreCase(id)) return c;
-            }
+            for (MusicCategory c : ALL) if (c.id.equalsIgnoreCase(id)) return c;
         }
         return ALL[0];
     }
@@ -64,6 +66,10 @@ public class MusicCategory {
             for (String k : c.keywords) {
                 if (s.contains(k)) return c.displayName;
             }
+        }
+        if (fallbackId != null && !fallbackId.isEmpty() && !fallbackId.equals("all")) {
+            YumeData.MoodItem mi = YumeData.findMood(fallbackId);
+            if (mi != null && mi.id.equalsIgnoreCase(fallbackId)) return mi.name;
         }
         MusicCategory fb = findById(fallbackId);
         return fb.id.equals("all") ? "Mix" : fb.displayName;

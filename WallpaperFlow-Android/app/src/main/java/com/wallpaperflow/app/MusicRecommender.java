@@ -13,7 +13,8 @@ import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
-// On-device Smart Radio recommender + Playlists, Recently Played, EQ, Speed & Shuffle prefs.
+// On-device YUME Recommendation Engine + Playlists, Mood Mixes, Followed Artists,
+// Preferred Languages, Search History, Profile, Atmosphere Mode, EQ & Playback prefs.
 public class MusicRecommender {
     private static final String PREF = "wallpaperflow_music_taste";
     private final SharedPreferences prefs;
@@ -22,11 +23,29 @@ public class MusicRecommender {
     public static class Playlist {
         public String id;
         public String name;
+        public String description;
         public List<MusicTrack> tracks = new ArrayList<>();
 
         public Playlist(String id, String name) {
+            this(id, name, "");
+        }
+
+        public Playlist(String id, String name, String description) {
             this.id = id != null && !id.isEmpty() ? id : UUID.randomUUID().toString();
             this.name = name != null && !name.isEmpty() ? name : "My Playlist";
+            this.description = description != null ? description : "";
+        }
+    }
+
+    public static class MoodMix {
+        public String id;
+        public String name;
+        public List<String> moodIds = new ArrayList<>();
+
+        public MoodMix(String id, String name, List<String> moodIds) {
+            this.id = id != null && !id.isEmpty() ? id : UUID.randomUUID().toString();
+            this.name = name != null && !name.isEmpty() ? name : "My Mood Mix";
+            if (moodIds != null) this.moodIds.addAll(moodIds);
         }
     }
 
@@ -34,6 +53,17 @@ public class MusicRecommender {
         this.prefs = context.getApplicationContext().getSharedPreferences(PREF, Context.MODE_PRIVATE);
     }
 
+    // ---- Profile & Atmosphere ----
+    public String getUserName() { return prefs.getString("yume_user_name", ""); }
+    public void setUserName(String name) { prefs.edit().putString("yume_user_name", name != null ? name.trim() : "").apply(); }
+
+    public String getAvatarEmoji() { return prefs.getString("yume_avatar_emoji", "🎧"); }
+    public void setAvatarEmoji(String emoji) { prefs.edit().putString("yume_avatar_emoji", emoji != null ? emoji : "🎧").apply(); }
+
+    public int getAtmosphereMode() { return prefs.getInt("yume_atmosphere_mode", YumeData.MODE_ANIME); }
+    public void setAtmosphereMode(int mode) { prefs.edit().putInt("yume_atmosphere_mode", Math.max(0, Math.min(4, mode))).apply(); }
+
+    // ---- Playback Prefs ----
     public boolean isSmartRadioEnabled() { return prefs.getBoolean("smart_radio", true); }
     public void setSmartRadioEnabled(boolean enabled) { prefs.edit().putBoolean("smart_radio", enabled).apply(); }
 
@@ -52,7 +82,135 @@ public class MusicRecommender {
     public int getBassBoostStrength() { return prefs.getInt("bass_boost", 250); }
     public void setBassBoostStrength(int strength) { prefs.edit().putInt("bass_boost", Math.max(0, Math.min(1000, strength))).apply(); }
 
-    // Playlists CRUD
+    // ---- Preferred Languages (multi-select persisted) ----
+    public List<String> getPreferredLanguages() {
+        List<String> list = getStringList("preferred_languages");
+        if (list.isEmpty()) {
+            list.add("Hindi");
+            list.add("English");
+            list.add("Gujarati");
+            list.add("Punjabi");
+            list.add("Japanese");
+        }
+        return list;
+    }
+
+    public void setPreferredLanguages(List<String> langs) {
+        saveStringList("preferred_languages", langs != null ? langs : new ArrayList<String>());
+    }
+
+    public boolean togglePreferredLanguage(String lang) {
+        List<String> list = getStringList("preferred_languages");
+        if (list.isEmpty()) list.addAll(getPreferredLanguages());
+        boolean added;
+        if (list.contains(lang)) { list.remove(lang); added = false; }
+        else { list.add(lang); added = true; }
+        saveStringList("preferred_languages", list);
+        return added;
+    }
+
+    // ---- Recent Search History ----
+    public List<String> getRecentSearches() { return getStringList("recent_searches"); }
+
+    public void addRecentSearch(String q) {
+        if (q == null || q.trim().isEmpty()) return;
+        String clean = q.trim();
+        List<String> list = getStringList("recent_searches");
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (list.get(i).equalsIgnoreCase(clean)) list.remove(i);
+        }
+        list.add(0, clean);
+        while (list.size() > 12) list.remove(list.size() - 1);
+        saveStringList("recent_searches", list);
+    }
+
+    public void clearRecentSearches() {
+        saveStringList("recent_searches", new ArrayList<String>());
+    }
+
+    // ---- Followed Artists ----
+    public List<String> getFollowedArtists() { return getStringList("followed_artists"); }
+
+    public boolean isArtistFollowed(String artist) {
+        if (artist == null || artist.trim().isEmpty()) return false;
+        for (String a : getFollowedArtists()) if (a.equalsIgnoreCase(artist.trim())) return true;
+        return false;
+    }
+
+    public boolean toggleFollowArtist(String artist) {
+        if (artist == null || artist.trim().isEmpty()) return false;
+        String clean = artist.trim();
+        List<String> list = getFollowedArtists();
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).equalsIgnoreCase(clean)) {
+                list.remove(i);
+                saveStringList("followed_artists", list);
+                adjustDoubleMap("artist_scores", clean, -2.5);
+                return false;
+            }
+        }
+        list.add(0, clean);
+        saveStringList("followed_artists", list);
+        adjustDoubleMap("artist_scores", clean, 3.5);
+        return true;
+    }
+
+    // ---- Saved Mood Mixes ----
+    public List<MoodMix> getMoodMixes() {
+        List<MoodMix> list = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(prefs.getString("mood_mixes_json", "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                List<String> ids = new ArrayList<>();
+                JSONArray mArr = o.optJSONArray("moodIds");
+                if (mArr != null) {
+                    for (int j = 0; j < mArr.length(); j++) ids.add(mArr.optString(j, ""));
+                }
+                list.add(new MoodMix(o.optString("id", ""), o.optString("name", "My Mood Mix"), ids));
+            }
+        } catch (Exception ignored) {}
+        return list;
+    }
+
+    private void saveMoodMixes(List<MoodMix> mixes) {
+        JSONArray arr = new JSONArray();
+        for (MoodMix mm : mixes) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("id", mm.id);
+                o.put("name", mm.name);
+                JSONArray mArr = new JSONArray();
+                for (String id : mm.moodIds) mArr.put(id);
+                o.put("moodIds", mArr);
+                arr.put(o);
+            } catch (Exception ignored) {}
+        }
+        prefs.edit().putString("mood_mixes_json", arr.toString()).apply();
+    }
+
+    public MoodMix saveMoodMix(String name, List<String> moodIds) {
+        List<MoodMix> all = getMoodMixes();
+        MoodMix mm = new MoodMix(UUID.randomUUID().toString(), name.trim(), moodIds);
+        all.add(0, mm);
+        saveMoodMixes(all);
+        return mm;
+    }
+
+    public void renameMoodMix(String id, String newName) {
+        List<MoodMix> all = getMoodMixes();
+        for (MoodMix mm : all) if (mm.id.equals(id)) { mm.name = newName.trim(); break; }
+        saveMoodMixes(all);
+    }
+
+    public void deleteMoodMix(String id) {
+        List<MoodMix> all = getMoodMixes();
+        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).id.equals(id)) all.remove(i);
+        saveMoodMixes(all);
+    }
+
+    // ---- Playlists CRUD (create, rename, edit desc, reorder, delete) ----
     public List<Playlist> getPlaylists() {
         List<Playlist> list = new ArrayList<>();
         try {
@@ -60,7 +218,7 @@ public class MusicRecommender {
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i);
                 if (o == null) continue;
-                Playlist pl = new Playlist(o.optString("id", ""), o.optString("name", "My Playlist"));
+                Playlist pl = new Playlist(o.optString("id", ""), o.optString("name", "My Playlist"), o.optString("description", ""));
                 JSONArray tracks = o.optJSONArray("tracks");
                 if (tracks != null) {
                     for (int j = 0; j < tracks.length(); j++) {
@@ -81,6 +239,7 @@ public class MusicRecommender {
                 JSONObject o = new JSONObject();
                 o.put("id", pl.id);
                 o.put("name", pl.name);
+                o.put("description", pl.description != null ? pl.description : "");
                 JSONArray tArr = new JSONArray();
                 for (MusicTrack t : pl.tracks) tArr.put(t.toJson());
                 o.put("tracks", tArr);
@@ -90,19 +249,31 @@ public class MusicRecommender {
         prefs.edit().putString("playlists_json", arr.toString()).apply();
     }
 
-    public Playlist createPlaylist(String name) {
+    public Playlist createPlaylist(String name) { return createPlaylist(name, ""); }
+
+    public Playlist createPlaylist(String name, String description) {
         List<Playlist> all = getPlaylists();
-        Playlist pl = new Playlist(UUID.randomUUID().toString(), name.trim());
+        Playlist pl = new Playlist(UUID.randomUUID().toString(), name.trim(), description != null ? description.trim() : "");
         all.add(pl);
         savePlaylists(all);
         return pl;
     }
 
+    public void updatePlaylistMeta(String id, String newName, String newDesc) {
+        List<Playlist> all = getPlaylists();
+        for (Playlist pl : all) {
+            if (pl.id.equals(id)) {
+                if (newName != null && !newName.trim().isEmpty()) pl.name = newName.trim();
+                if (newDesc != null) pl.description = newDesc.trim();
+                break;
+            }
+        }
+        savePlaylists(all);
+    }
+
     public void deletePlaylist(String id) {
         List<Playlist> all = getPlaylists();
-        for (int i = all.size() - 1; i >= 0; i--) {
-            if (all.get(i).id.equals(id)) all.remove(i);
-        }
+        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).id.equals(id)) all.remove(i);
         savePlaylists(all);
     }
 
@@ -112,9 +283,7 @@ public class MusicRecommender {
         for (Playlist pl : all) {
             if (pl.id.equals(playlistId)) {
                 boolean exists = false;
-                for (MusicTrack existing : pl.tracks) {
-                    if (existing.id.equals(track.id)) { exists = true; break; }
-                }
+                for (MusicTrack existing : pl.tracks) if (existing.id.equals(track.id)) { exists = true; break; }
                 if (!exists) pl.tracks.add(track);
                 break;
             }
@@ -135,7 +304,22 @@ public class MusicRecommender {
         savePlaylists(all);
     }
 
-    // Likes
+    public void moveTrackInPlaylist(String playlistId, int index, int delta) {
+        List<Playlist> all = getPlaylists();
+        for (Playlist pl : all) {
+            if (pl.id.equals(playlistId)) {
+                int target = index + delta;
+                if (index >= 0 && index < pl.tracks.size() && target >= 0 && target < pl.tracks.size()) {
+                    MusicTrack t = pl.tracks.remove(index);
+                    pl.tracks.add(target, t);
+                }
+                break;
+            }
+        }
+        savePlaylists(all);
+    }
+
+    // ---- Likes & History ----
     public boolean isLiked(MusicTrack track) {
         return track != null && track.id != null && !track.id.isEmpty() && getStringList("liked_ids").contains(track.id);
     }
@@ -167,18 +351,32 @@ public class MusicRecommender {
     public List<MusicTrack> getLikedTracks() { return loadTrackList("liked_tracks"); }
     public List<MusicTrack> getRecentTracks() { return loadTrackList("recent_tracks_cache"); }
 
+    public void clearHistory() {
+        saveStringList("recent_ids", new ArrayList<String>());
+        saveTrackList("recent_tracks_cache", new ArrayList<MusicTrack>());
+    }
+
+    public void resetRecommendations() {
+        prefs.edit()
+                .putString("artist_scores", "{}")
+                .putString("lang_scores", "{}")
+                .putString("play_counts", "{}")
+                .putString("skip_counts", "{}")
+                .apply();
+    }
+
     public void recordPlayStart(MusicTrack track) {
         if (track == null || track.id.isEmpty()) return;
         List<String> recent = getStringList("recent_ids");
         recent.remove(track.id);
         recent.add(0, track.id);
-        while (recent.size() > 30) recent.remove(recent.size() - 1);
+        while (recent.size() > 40) recent.remove(recent.size() - 1);
         saveStringList("recent_ids", recent);
 
         List<MusicTrack> rTracks = loadTrackList("recent_tracks_cache");
         removeTrackById(rTracks, track.id);
         rTracks.add(0, track);
-        while (rTracks.size() > 35) rTracks.remove(rTracks.size() - 1);
+        while (rTracks.size() > 50) rTracks.remove(rTracks.size() - 1);
         saveTrackList("recent_tracks_cache", rTracks);
     }
 
@@ -241,6 +439,8 @@ public class MusicRecommender {
     private double computeScore(MusicTrack t, String currentArtist) {
         double score = 1.0;
         if (isLiked(t)) score += 3.2;
+        if (isArtistFollowed(t.artist)) score += 2.2;
+        if (getPreferredLanguages().contains(t.language)) score += 1.0;
         score += Math.max(-2.0, Math.min(5.0, getDoubleFromMap("lang_scores", t.language) * 0.45));
         score += Math.max(-3.0, Math.min(6.0, getDoubleFromMap("artist_scores", t.artist) * 0.55));
         score += Math.log(1.0 + getDoubleFromMap("play_counts", t.id)) * 0.8;

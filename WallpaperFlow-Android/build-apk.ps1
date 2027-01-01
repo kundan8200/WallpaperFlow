@@ -138,20 +138,20 @@ function Generate-LauncherIcons {
 
         $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
             $rect,
-            [System.Drawing.Color]::FromArgb(26, 14, 58),
-            [System.Drawing.Color]::FromArgb(255, 79, 163),
-            [System.Drawing.Drawing2D.LinearGradientMode]::Vertical
+            [System.Drawing.Color]::FromArgb(14, 10, 34),
+            [System.Drawing.Color]::FromArgb(168, 85, 247),
+            [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal
         )
         $g.FillPath($bgBrush, $path)
         $g.SetClip($path)
 
-        # Big 2D anime glowing sun/moon
-        $sunSize = $Size * 0.42
-        $sunRect = New-Object System.Drawing.RectangleF(($Size * 0.29), ($Size * 0.20), $sunSize, $sunSize)
+        # YUME glowing anime moon / halo
+        $sunSize = $Size * 0.44
+        $sunRect = New-Object System.Drawing.RectangleF(($Size * 0.28), ($Size * 0.16), $sunSize, $sunSize)
         $sunBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
             $sunRect,
-            [System.Drawing.Color]::FromArgb(255, 245, 190),
-            [System.Drawing.Color]::FromArgb(255, 130, 185),
+            [System.Drawing.Color]::FromArgb(255, 248, 220),
+            [System.Drawing.Color]::FromArgb(236, 72, 153),
             [System.Drawing.Drawing2D.LinearGradientMode]::Vertical
         )
         $g.FillEllipse($sunBrush, $sunRect)
@@ -159,35 +159,42 @@ function Generate-LauncherIcons {
         # 2D anime Mt. Fuji silhouette
         $farPts = [System.Drawing.PointF[]]@(
             (New-Object System.Drawing.PointF(-4, $Size)),
-            (New-Object System.Drawing.PointF(($Size * 0.36), ($Size * 0.50))),
-            (New-Object System.Drawing.PointF(($Size * 0.50), ($Size * 0.45))),
-            (New-Object System.Drawing.PointF(($Size * 0.64), ($Size * 0.50))),
+            (New-Object System.Drawing.PointF(($Size * 0.34), ($Size * 0.56))),
+            (New-Object System.Drawing.PointF(($Size * 0.50), ($Size * 0.44))),
+            (New-Object System.Drawing.PointF(($Size * 0.66), ($Size * 0.56))),
             (New-Object System.Drawing.PointF(($Size + 4), $Size))
         )
-        $farBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 22, 16, 48))
+        $farBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 11, 8, 24))
         $g.FillPolygon($farBrush, $farPts)
 
         # Snow cap highlight
         $snowPts = [System.Drawing.PointF[]]@(
-            (New-Object System.Drawing.PointF(($Size * 0.37), ($Size * 0.56))),
-            (New-Object System.Drawing.PointF(($Size * 0.45), ($Size * 0.47))),
-            (New-Object System.Drawing.PointF(($Size * 0.55), ($Size * 0.47))),
-            (New-Object System.Drawing.PointF(($Size * 0.63), ($Size * 0.56))),
-            (New-Object System.Drawing.PointF(($Size * 0.53), ($Size * 0.59))),
-            (New-Object System.Drawing.PointF(($Size * 0.47), ($Size * 0.54)))
+            (New-Object System.Drawing.PointF(($Size * 0.40), ($Size * 0.53))),
+            (New-Object System.Drawing.PointF(($Size * 0.46), ($Size * 0.46))),
+            (New-Object System.Drawing.PointF(($Size * 0.54), ($Size * 0.46))),
+            (New-Object System.Drawing.PointF(($Size * 0.60), ($Size * 0.53))),
+            (New-Object System.Drawing.PointF(($Size * 0.53), ($Size * 0.56))),
+            (New-Object System.Drawing.PointF(($Size * 0.47), ($Size * 0.51)))
         )
         $nearBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 240, 252))
         $g.FillPolygon($nearBrush, $snowPts)
 
+        # Subtle neon headphone arc framing the moon
+        $arcPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(230, 75, 232, 255), [Math]::Max(2.0, $Size * 0.045))
+        $arcPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+        $arcPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+        $g.DrawArc($arcPen, ($Size * 0.22), ($Size * 0.14), ($Size * 0.56), ($Size * 0.56), 195, 150)
+        $arcPen.Dispose()
+
         # Sakura pink sparkle dots / petals
         $petalBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 195, 230))
-        $g.FillEllipse($petalBrush, ($Size * 0.16), ($Size * 0.24), ($Size * 0.08), ($Size * 0.05))
-        $g.FillEllipse($petalBrush, ($Size * 0.74), ($Size * 0.30), ($Size * 0.09), ($Size * 0.05))
-        $g.FillEllipse($petalBrush, ($Size * 0.20), ($Size * 0.70), ($Size * 0.07), ($Size * 0.04))
+        $g.FillEllipse($petalBrush, ($Size * 0.14), ($Size * 0.26), ($Size * 0.08), ($Size * 0.05))
+        $g.FillEllipse($petalBrush, ($Size * 0.76), ($Size * 0.28), ($Size * 0.09), ($Size * 0.05))
+        $g.FillEllipse($petalBrush, ($Size * 0.20), ($Size * 0.72), ($Size * 0.07), ($Size * 0.04))
         $petalBrush.Dispose()
 
         $g.ResetClip()
-        $borderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 255, 120, 190), [Math]::Max(2.0, $Size * 0.055))
+        $borderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 236, 72, 153), [Math]::Max(2.0, $Size * 0.055))
         $g.DrawPath($borderPen, $path)
 
         $outFile = Join-Path $dir "ic_launcher.png"

@@ -1,39 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark">
 
-    <!-- Animated drifting frosted-glass aurora backdrop -->
-    <com.wallpaperflow.app.AuroraGlassView
+    <!-- Live 2D Anime Atmosphere Background (5 Modes + Mood Tinting) -->
+    <com.wallpaperflow.app.YumeAtmosphereView
+        android:id="@+id/yumeAtmosphere"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@android:color/transparent"
-        android:fillViewport="true">
-
+    <!-- Main App Scaffold -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="28dp">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <!-- Header -->
+        <!-- Compact Glass Top Bar -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginBottom="10dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="8dp">
 
             <ImageView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:src="@mipmap/ic_launcher"
                 android:contentDescription="@string/app_name" />
 
@@ -42,28 +38,31 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:layout_marginStart="10dp">
+                android:layout_marginStart="9dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="★ WallpaperFlow Music"
-                    android:textColor="@color/text_primary"
+                    android:text="YUME"
+                    android:textColor="#FFFFFF"
                     android:textSize="18sp"
+                    android:letterSpacing="0.12"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/tvSubtitle"
+                    android:id="@+id/tvTopTagline"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="✦ 2D Anime Real Music Player • Ad-Free"
+                    android:text="Enter Your Music Universe"
                     android:textColor="@color/sakura"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
             </LinearLayout>
 
             <TextView
-                android:id="@+id/tvSleepPill"
+                android:id="@+id/btnModePill"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_pill"
@@ -71,80 +70,57 @@
                 android:paddingEnd="10dp"
                 android:paddingTop="5dp"
                 android:paddingBottom="5dp"
-                android:text="320K HQ"
-                android:textColor="@color/accent"
+                android:text="✨ Anime"
+                android:textColor="#FFFFFF"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnProfileTop"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="7dp"
+                android:background="@drawable/bg_chip"
+                android:gravity="center"
+                android:text="🎧"
+                android:textSize="15sp" />
         </LinearLayout>
 
-        <!-- 4-Tab Music Navigation -->
+        <!-- Dynamic Scrollable Screen Area -->
+        <ScrollView
+            android:id="@+id/mainScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:fillViewport="true"
+            android:clipToPadding="false">
+
+            <LinearLayout
+                android:id="@+id/contentHost"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="13dp"
+                android:paddingEnd="13dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="18dp" />
+        </ScrollView>
+
+        <!-- Docked Persistent Mini Music Player (Tap to Expand Full-Screen!) -->
         <LinearLayout
+            android:id="@+id/miniPlayerCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="10dp">
-
-            <Button
-                android:id="@+id/btnTabDiscover"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_chip_spotify"
-                android:text="♪ Discover"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnTabLibrary"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:layout_marginStart="5dp"
-                android:background="@drawable/bg_chip"
-                android:text="♥ Library"
-                android:textAllCaps="false"
-                android:textColor="@color/text_primary"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnTabQueue"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="0.9"
-                android:layout_marginStart="5dp"
-                android:background="@drawable/bg_chip"
-                android:text="☰ Queue"
-                android:textAllCaps="false"
-                android:textColor="@color/text_primary"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnTabSettings"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="0.95"
-                android:layout_marginStart="5dp"
-                android:background="@drawable/bg_chip"
-                android:text="⚙ Tools"
-                android:textAllCaps="false"
-                android:textColor="@color/text_primary"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Persistent Now Playing Player Card -->
-        <LinearLayout
-            android:id="@+id/cardNowPlaying"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_card"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_mini_player"
             android:orientation="vertical"
-            android:padding="12dp"
-            android:layout_marginBottom="10dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="6dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -152,570 +128,495 @@
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
-                <ImageView
-                    android:id="@+id/ivNowArt"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp"
-                    android:background="#090614"
-                    android:scaleType="centerCrop"
-                    android:contentDescription="Album Art" />
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="44dp">
+
+                    <com.wallpaperflow.app.AnimeArtView
+                        android:id="@+id/miniArtFallback"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <ImageView
+                        android:id="@+id/miniArtImage"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:contentDescription="Now Playing" />
+                </FrameLayout>
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:orientation="vertical"
-                    android:layout_marginStart="10dp">
+                    android:layout_marginStart="9dp">
 
                     <TextView
-                        android:id="@+id/tvNowTitle"
+                        android:id="@+id/tvMiniTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Nothing playing yet"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14.5sp"
+                        android:text="Welcome to YUME"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13sp"
                         android:textStyle="bold"
                         android:maxLines="1"
                         android:ellipsize="end" />
 
                     <TextView
-                        android:id="@+id/tvNowArtist"
+                        android:id="@+id/tvMiniArtist"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Pick a song to start playing"
+                        android:text="Tap any song • Full 320K HQ"
                         android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp"
-                        android:maxLines="1"
-                        android:ellipsize="end" />
-
-                    <TextView
-                        android:id="@+id/tvNowStatus"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="● Background + Lock Screen bar active"
-                        android:textColor="@color/mint"
                         android:textSize="10.5sp"
-                        android:textStyle="bold"
                         android:maxLines="1"
                         android:ellipsize="end" />
                 </LinearLayout>
 
                 <com.wallpaperflow.app.MiniVisualizerView
                     android:id="@+id/miniVisualizer"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:layout_marginStart="8dp" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="6dp" />
+
+                <TextView
+                    android:id="@+id/btnMiniLike"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:text="♡"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+
+                <TextView
+                    android:id="@+id/btnMiniPlay"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="3dp"
+                    android:background="@drawable/bg_circle_play"
+                    android:gravity="center"
+                    android:text="▶"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnMiniNext"
+                    android:layout_width="30dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="2dp"
+                    android:gravity="center"
+                    android:text="⏭"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp" />
             </LinearLayout>
 
-            <SeekBar
-                android:id="@+id/sbMusic"
+            <ProgressBar
+                android:id="@+id/miniProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_marginTop="6dp"
+                android:max="1000"
+                android:progress="0"
+                android:progressTint="#EC4899"
+                android:progressBackgroundTint="#33FFFFFF" />
+        </LinearLayout>
+
+        <!-- Spotify-style Bottom Navigation Bar (5 Tabs) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_nav_bar"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/navHome"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="⌂\nHome"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:lineSpacingExtra="1dp" />
+
+            <TextView
+                android:id="@+id/navSearch"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="⌕\nSearch"
+                android:textColor="@color/text_secondary"
+                android:textSize="10.5sp"
+                android:lineSpacingExtra="1dp" />
+
+            <TextView
+                android:id="@+id/navMoods"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="✦\nMoods"
+                android:textColor="@color/text_secondary"
+                android:textSize="10.5sp"
+                android:lineSpacingExtra="1dp" />
+
+            <TextView
+                android:id="@+id/navLibrary"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="♥\nLibrary"
+                android:textColor="@color/text_secondary"
+                android:textSize="10.5sp"
+                android:lineSpacingExtra="1dp" />
+
+            <TextView
+                android:id="@+id/navMore"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="☰\nMore"
+                android:textColor="@color/text_secondary"
+                android:textSize="10.5sp"
+                android:lineSpacingExtra="1dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- EXPANDED FULL-SCREEN ANIME PLAYER OVERLAY -->
+    <FrameLayout
+        android:id="@+id/fullPlayerOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:clickable="true"
+        android:focusable="true">
+
+        <com.wallpaperflow.app.YumeAtmosphereView
+            android:id="@+id/fullAtmosphere"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="18dp"
+            android:paddingBottom="24dp">
+
+            <!-- Full Player Top Row -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:max="1000" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/btnFullClose"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:text="⌄"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:gravity="center">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="NOW PLAYING • YUME"
+                        android:textColor="@color/sakura"
+                        android:textSize="10sp"
+                        android:letterSpacing="0.12"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvFullStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="320K HQ • Ad-Free"
+                        android:textColor="@color/mint"
+                        android:textSize="11sp"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/btnFullSleep"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="☾ Off"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Big Glowing Artwork Frame -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="14dp">
+
+                <com.wallpaperflow.app.AnimeArtView
+                    android:id="@+id/fullArtFallback"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <ImageView
+                    android:id="@+id/fullArtImage"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop"
+                    android:contentDescription="Album Art" />
+            </FrameLayout>
+
+            <!-- Song Metadata + Follow Button -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvFullTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Nothing playing"
+                        android:textColor="#FFFFFF"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+
+                    <TextView
+                        android:id="@+id/tvFullArtist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Pick any song from YUME"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/btnFullFollow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="+ Follow"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- 24-bar Neon Audio Visualizer -->
+            <com.wallpaperflow.app.MiniVisualizerView
+                android:id="@+id/fullVisualizer"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="6dp" />
+
+            <!-- Seek Bar & Timestamps -->
+            <SeekBar
+                android:id="@+id/fullSeekBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="1000"
+                android:progressTint="#EC4899"
+                android:thumbTint="#FFFFFF" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:layout_marginBottom="6dp">
+                android:layout_marginBottom="10dp">
 
                 <TextView
-                    android:id="@+id/tvElapsed"
+                    android:id="@+id/tvFullElapsed"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="0:00"
                     android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="11.5sp" />
 
                 <TextView
-                    android:id="@+id/tvTotal"
+                    android:id="@+id/tvFullTotal"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="0:00"
                     android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="11.5sp" />
             </LinearLayout>
 
+            <!-- Main Transport Controls -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginBottom="6dp">
+                android:layout_marginBottom="14dp">
 
-                <Button
-                    android:id="@+id/btnShuffle"
+                <TextView
+                    android:id="@+id/btnFullShuffle"
                     android:layout_width="0dp"
-                    android:layout_height="34dp"
+                    android:layout_height="40dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_chip"
-                    android:text="Shuf"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="11sp"
+                    android:gravity="center"
+                    android:text="⇄"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
-                <Button
-                    android:id="@+id/btnPrev"
+                <TextView
+                    android:id="@+id/btnFullPrev"
                     android:layout_width="0dp"
-                    android:layout_height="38dp"
-                    android:layout_weight="0.85"
-                    android:layout_marginStart="5dp"
-                    android:background="@drawable/btn_secondary"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
                     android:text="⏮"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp" />
 
-                <Button
-                    android:id="@+id/btnPlayPause"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1.15"
-                    android:layout_marginStart="5dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/btn_spotify"
+                <TextView
+                    android:id="@+id/btnFullPlay"
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:background="@drawable/bg_circle_play"
+                    android:gravity="center"
                     android:text="▶"
                     android:textColor="#FFFFFF"
-                    android:textSize="17sp"
+                    android:textSize="26sp"
                     android:textStyle="bold" />
 
-                <Button
-                    android:id="@+id/btnNext"
+                <TextView
+                    android:id="@+id/btnFullNext"
                     android:layout_width="0dp"
-                    android:layout_height="38dp"
-                    android:layout_weight="0.85"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/btn_secondary"
-                    android:text="⏭"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
-
-                <Button
-                    android:id="@+id/btnRepeat"
-                    android:layout_width="0dp"
-                    android:layout_height="34dp"
+                    android:layout_height="48dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_chip_spotify"
-                    android:text="Rpt All"
-                    android:textAllCaps="false"
+                    android:gravity="center"
+                    android:text="⏭"
                     android:textColor="#FFFFFF"
-                    android:textSize="10.5sp"
+                    android:textSize="24sp" />
+
+                <TextView
+                    android:id="@+id/btnFullRepeat"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="↻ All"
+                    android:textColor="#A855F7"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Bottom Utility Action Row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/btnLikeNow"
+                <TextView
+                    android:id="@+id/btnFullLike"
                     android:layout_width="0dp"
-                    android:layout_height="32dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_chip"
-                    android:text="♡ Like"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnPlaylistNow"
-                    android:layout_width="0dp"
-                    android:layout_height="32dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/bg_chip"
-                    android:text="+ Playlist"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnDownloadNow"
-                    android:layout_width="0dp"
-                    android:layout_height="32dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/bg_chip"
-                    android:text="↓ Save"
-                    android:textAllCaps="false"
-                    android:textColor="@color/accent"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- PAGE 1: DISCOVER -->
-        <LinearLayout
-            android:id="@+id/pageDiscover"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="12dp"
-                android:layout_marginBottom="10dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="8dp">
-
-                    <EditText
-                        android:id="@+id/etSearch"
-                        android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_input"
-                        android:hint="Search song/artist (typos OK!)"
-                        android:textColorHint="#9A8EC7"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
-                        android:imeOptions="actionSearch"
-                        android:singleLine="true" />
-
-                    <Button
-                        android:id="@+id/btnSearch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:layout_marginStart="6dp"
-                        android:background="@drawable/btn_primary"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:text="Search"
-                        android:textAllCaps="false"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12.5sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none"
-                    android:layout_marginBottom="7dp">
-
-                    <LinearLayout
-                        android:id="@+id/langRow"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
-
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none">
-
-                    <LinearLayout
-                        android:id="@+id/categoryRow"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvDiscoverStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Loading full-length songs..."
-                android:textColor="@color/text_secondary"
-                android:textSize="11.5sp"
-                android:layout_marginBottom="6dp" />
-
-            <ProgressBar
-                android:id="@+id/discoverProgress"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginBottom="8dp"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:id="@+id/discoverList"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </LinearLayout>
-
-        <!-- PAGE 2: LIBRARY (Liked, Playlists, My Files, Recent) -->
-        <LinearLayout
-            android:id="@+id/pageLibrary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="12dp"
-                android:layout_marginBottom="10dp">
-
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none"
-                    android:layout_marginBottom="8dp">
-
-                    <LinearLayout
-                        android:id="@+id/libNavRow"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
-
-                <Button
-                    android:id="@+id/btnNewPlaylist"
-                    android:layout_width="match_parent"
                     android:layout_height="36dp"
-                    android:background="@drawable/btn_primary"
-                    android:text="+ Create New Playlist"
-                    android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvLibStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Your Library (call recordings strictly excluded)"
-                android:textColor="@color/text_secondary"
-                android:textSize="11.5sp"
-                android:layout_marginBottom="8dp" />
-
-            <LinearLayout
-                android:id="@+id/libList"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </LinearLayout>
-
-        <!-- PAGE 3: QUEUE -->
-        <LinearLayout
-            android:id="@+id/pageQueue"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:padding="12dp"
-                android:layout_marginBottom="10dp">
-
-                <TextView
-                    android:id="@+id/tvQueueStatus"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Up Next Queue (0)"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnClearQueue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:background="@drawable/btn_secondary"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:text="Clear"
-                    android:textAllCaps="false"
-                    android:textColor="@color/sakura"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/queueList"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </LinearLayout>
-
-        <!-- PAGE 4: TOOLS & SETTINGS (EQ, Bass Boost, Speed, Sleep Timer, Sources, Updates) -->
-        <LinearLayout
-            android:id="@+id/pageSettings"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <!-- Equalizer & Bass Boost Card -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="12dp"
-                android:layout_marginBottom="10dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="AUDIO EQUALIZER &amp; BASS BOOST"
-                    android:textColor="@color/accent"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="8dp" />
-
-                <Spinner
-                    android:id="@+id/spEqPreset"
-                    android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_input"
-                    android:popupBackground="@color/input_bg"
-                    android:layout_marginBottom="10dp" />
-
-                <TextView
-                    android:id="@+id/tvBassLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Bass Boost: 25%"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <SeekBar
-                    android:id="@+id/sbBass"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:max="1000" />
-            </LinearLayout>
-
-            <!-- Speed & Sleep Timer Card -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="12dp"
-                android:layout_marginBottom="10dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="PLAYBACK SPEED &amp; SLEEP TIMER"
-                    android:textColor="@color/accent"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="8dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Playback Speed:"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
-                    android:layout_marginBottom="4dp" />
-
-                <Spinner
-                    android:id="@+id/spSpeed"
-                    android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_input"
-                    android:popupBackground="@color/input_bg"
-                    android:layout_marginBottom="10dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Sleep Timer:"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
-                    android:layout_marginBottom="4dp" />
-
-                <Spinner
-                    android:id="@+id/spSleep"
-                    android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_input"
-                    android:popupBackground="@color/input_bg"
-                    android:layout_marginBottom="8dp" />
-
-                <Switch
-                    android:id="@+id/swSmartRadio"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Smart Radio auto-queue (Spotify-style scoring)"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12.5sp" />
-            </LinearLayout>
-
-            <!-- Sources & Updates Card -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="12dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="MUSIC SOURCES, PRIVACY &amp; UPDATES"
-                    android:textColor="@color/accent"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="6dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="• Audius (320K HQ MP3) • Internet Archive HQ • Local My Files\n• Call recordings, voice memos &amp; WhatsApp notes strictly blocked."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11.5sp"
-                    android:layout_marginBottom="8dp" />
-
-                <Button
-                    android:id="@+id/btnMusicSources"
-                    android:layout_width="match_parent"
-                    android:layout_height="38dp"
-                    android:background="@drawable/btn_secondary"
-                    android:text="Configure Optional Jamendo API Key (600k+ songs)"
-                    android:textAllCaps="false"
-                    android:textColor="@color/accent"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="8dp" />
-
-                <Button
-                    android:id="@+id/btnCheckUpdate"
-                    android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:background="@drawable/btn_primary"
-                    android:text="↻  Check Online Update (No Uninstall)"
-                    android:textAllCaps="false"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:text="♡ Like"
                     android:textColor="#FFFFFF"
-                    android:textSize="12.5sp"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnFullPlaylist"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:text="+ PL"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnFullSave"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:text="↓ Save"
+                    android:textColor="@color/cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnFullQueue"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:text="☰ Queue"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnFullEq"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:text="FX"
+                    android:textColor="@color/sakura"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
-
-    </LinearLayout>
-    </ScrollView>
+    </FrameLayout>
 </FrameLayout>

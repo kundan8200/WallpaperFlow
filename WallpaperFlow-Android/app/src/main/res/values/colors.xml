@@ -1,18 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Frosted Glassmorphism + Anime Aurora Palette -->
-    <color name="bg_dark">#0B091B</color>
-    <color name="card_bg">#1EFFFFFF</color>
-    <color name="card_border">#44FFFFFF</color>
-    <color name="card_shadow">#33000000</color>
-    <color name="input_bg">#24FFFFFF</color>
-    <color name="accent">#4BE8FF</color>
-    <color name="accent_dark">#FF5DB1</color>
+    <!-- YUME – Enter Your Music Universe (Pure 2D Anime Glass Palette) -->
+    <color name="bg_dark">#090812</color>
+    <color name="bg_secondary">#121020</color>
+    <color name="card_solid">#19152A</color>
+    <color name="card_bg">#CC19152A</color>
+    <color name="card_glass">#2A2246</color>
+    <color name="card_border">#44A855F7</color>
+    <color name="card_shadow">#44000000</color>
+    <color name="input_bg">#281F44</color>
+    <color name="primary">#A855F7</color>
+    <color name="secondary">#EC4899</color>
+    <color name="violet">#8B5CF6</color>
+    <color name="accent">#A855F7</color>
+    <color name="accent_dark">#EC4899</color>
     <color name="sakura">#FF7EC4</color>
+    <color name="cyan">#4BE8FF</color>
     <color name="mint">#38F5A0</color>
     <color name="success">#38F5A0</color>
     <color name="warning">#FFD166</color>
     <color name="fav_gold">#FFD166</color>
     <color name="text_primary">#FFFFFF</color>
-    <color name="text_secondary">#D4CEF0</color>
+    <color name="text_secondary">#A1A1AA</color>
 </resources>

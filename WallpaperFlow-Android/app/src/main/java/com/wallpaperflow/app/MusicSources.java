@@ -23,7 +23,7 @@ import java.util.Set;
 // 1. Phone MediaStore local MP3/M4A/FLAC songs (100% full-length offline)
 // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
 public class MusicSources {
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) WallpaperFlow/2.3";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) YUME/4.0";
     private static final int MIN_FULL_SECONDS = 60;
     private static final int MAX_FULL_SECONDS = 900;
 
@@ -36,6 +36,37 @@ public class MusicSources {
 
     public void setJamendoClientId(String id) {
         this.jamendoClientId = id != null ? id.trim() : "";
+    }
+
+    // Paginated All-Songs loader (supports scalable Load More beyond 25/50 songs!)
+    public List<MusicTrack> searchOnlinePaged(String query, String language, int page) {
+        List<MusicTrack> out = new ArrayList<>();
+        String q = (query != null && !query.trim().isEmpty()) ? query.trim()
+                : (language != null && !language.equalsIgnoreCase("All") ? YumeData.findLanguage(language).defaultQuery : "pop");
+        String lang = (language == null || language.isEmpty()) ? "All" : language;
+        int safePage = Math.max(0, page);
+        try {
+            String encoded = URLEncoder.encode(q, "UTF-8");
+            String path = "/v1/tracks/search?query=" + encoded + "&app_name=YUME&limit=30&offset=" + (safePage * 30);
+            out.addAll(fetchAudiusEndpoint(path, lang, "all", 30));
+        } catch (Exception ignored) {}
+        if (safePage > 0 && out.isEmpty()) {
+            // Pull another mood/language slice from Archive.org for extra depth
+            try { out.addAll(searchArchiveOrg(q + " " + (safePage + 1), lang, "all", 8)); } catch (Exception ignored) {}
+        } else if (safePage == 0) {
+            try { out.addAll(searchArchiveOrg(q, lang, "all", 6)); } catch (Exception ignored) {}
+            if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
+                try { out.addAll(searchJamendo(q, lang, "all", 10)); } catch (Exception ignored) {}
+            }
+        }
+        List<MusicTrack> unique = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (MusicTrack t : out) {
+            if (t == null || t.id.isEmpty() || t.streamUrl.isEmpty() || t.isPreview) continue;
+            if (t.durationSeconds > 0 && (t.durationSeconds < MIN_FULL_SECONDS || t.durationSeconds > MAX_FULL_SECONDS)) continue;
+            if (seen.add(t.id)) unique.add(t);
+        }
+        return unique;
     }
 
     public List<MusicTrack> searchOnline(String query, String language, String categoryId) {
@@ -659,7 +690,7 @@ public class MusicSources {
                 values.put(MediaStore.Audio.Media.TITLE, track.title);
                 values.put(MediaStore.Audio.Media.ARTIST, track.artist);
                 values.put(MediaStore.Audio.Media.MIME_TYPE, mime);
-                values.put(MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MUSIC + "/WallpaperFlow");
+                values.put(MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MUSIC + "/YUME");
                 values.put(MediaStore.Audio.Media.IS_PENDING, 1);
 
                 ContentResolver cr = context.getContentResolver();
@@ -678,11 +709,11 @@ public class MusicSources {
                 values.clear();
                 values.put(MediaStore.Audio.Media.IS_PENDING, 0);
                 cr.update(itemUri, values, null, null);
-                return "Music/WallpaperFlow/" + displayName;
+                return "Music/YUME/" + displayName;
             } else {
                 java.io.File dir = new java.io.File(
                         android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MUSIC),
-                        "WallpaperFlow");
+                        "YUME");
                 if (!dir.exists()) dir.mkdirs();
                 java.io.File dst = new java.io.File(dir, displayName);
                 java.io.FileInputStream fis = new java.io.FileInputStream(srcFile);
@@ -853,6 +884,20 @@ public class MusicSources {
         for (String k : gujarati) if (s.contains(k)) return "Gujarati";
         String[] punjabi = new String[]{"punjabi", "diljit", "sidhu", "moosewala", "karan aujla", "ap dhillon", "shubh", "bhangra", "jatt", "ammy virk", "b praak"};
         for (String k : punjabi) if (s.contains(k)) return "Punjabi";
+        String[] japanese = new String[]{"japanese", "jpop", "j-pop", "anime", "yoasobi", "lisa", "kenshi", "radwimps", "ado", "ost", "tokyo", "naruto", "demon slayer", "jujutsu", "attack on titan"};
+        for (String k : japanese) if (s.contains(k)) return "Japanese";
+        String[] korean = new String[]{"korean", "kpop", "k-pop", "bts", "blackpink", "newjeans", "stray kids", "iu", "twice", "kdrama", "seoul"};
+        for (String k : korean) if (s.contains(k)) return "Korean";
+        String[] marathi = new String[]{"marathi", "lavani", "ajay atul", "shreya"};
+        for (String k : marathi) if (s.contains(k)) return "Marathi";
+        String[] tamil = new String[]{"tamil", "kollywood", "anirudh", "yuvan", "ilaiyaraaja"};
+        for (String k : tamil) if (s.contains(k)) return "Tamil";
+        String[] telugu = new String[]{"telugu", "tollywood", "devi sri prasad", "thaman"};
+        for (String k : telugu) if (s.contains(k)) return "Telugu";
+        String[] bengali = new String[]{"bengali", "bangla", "rabindra"};
+        for (String k : bengali) if (s.contains(k)) return "Bengali";
+        String[] spanish = new String[]{"spanish", "reggaeton", "bad bunny", "latin"};
+        for (String k : spanish) if (s.contains(k)) return "Spanish";
         String[] hindi = new String[]{"hindi", "bollywood", "arijit", "shreya", "jubin", "atif", "pritam", "neha kakkar", "armaan", "darshan", "sonu nigam", "rahman", "kishore", "lata"};
         for (String k : hindi) if (s.contains(k)) return "Hindi";
         if (fallback == null || fallback.equals("All")) return "English";
