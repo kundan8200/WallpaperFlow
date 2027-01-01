@@ -225,6 +225,14 @@ public class PrefsManager {
         prefs.edit().putString("jamendo_client_id", id != null ? id.trim() : "").apply();
     }
 
+    public String getYouTubeApiKey() {
+        return prefs.getString("youtube_api_key", "");
+    }
+
+    public void setYouTubeApiKey(String key) {
+        prefs.edit().putString("youtube_api_key", key != null ? key.trim() : "").apply();
+    }
+
     public void setLastStatus(String status) {
         prefs.edit().putString("last_status", status != null ? status : "Ready").apply();
     }

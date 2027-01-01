@@ -245,25 +245,25 @@ public class YumeData {
 
     public static List<ShelfCard> getHomeFeaturedPlaylists() {
         return Arrays.asList(
-                new ShelfCard("Tokyo Neon Night", "Synthwave • J-Pop • Late Vibes", "tokyo neon synthwave jpop", "Japanese", "midnight", 0xFFA855F7, 0xFF06B6D4, 201),
-                new ShelfCard("Sakura Rain Lo-Fi", "Study • Peaceful • Anime Beats", "lofi rain anime chill", "Japanese", "lofi", 0xFFEC4899, 0xFF6366F1, 202),
-                new ShelfCard("Navratri Garba Night", "Gujarati • Dandiya • Folk", "gujarati garba dandiya", "Gujarati", "party", 0xFFF59E0B, 0xFFEC4899, 203),
-                new ShelfCard("Bollywood Sunset", "Hindi • Romantic • Soulful", "romantic hindi bollywood", "Hindi", "romantic", 0xFFF43F5E, 0xFFA855F7, 204),
-                new ShelfCard("Punjabi Highway", "Bhangra • Bass • Energy", "punjabi bhangra hits", "Punjabi", "energetic", 0xFFF97316, 0xFF8B5CF6, 205),
-                new ShelfCard("Anime Openings Mix", "Epic • Shonen • High Energy", "anime opening jrock", "Japanese", "adventure", 0xFF8B5CF6, 0xFFEC4899, 206)
+                new ShelfCard("Tokyo Neon Night", "Synthwave • J-Pop • Late Vibes", "synthwave", "Japanese", "midnight", 0xFFA855F7, 0xFF06B6D4, 201),
+                new ShelfCard("Sakura Rain Lo-Fi", "Study • Peaceful • Anime Beats", "lofi", "Japanese", "lofi", 0xFFEC4899, 0xFF6366F1, 202),
+                new ShelfCard("Navratri Garba Night", "Gujarati • Dandiya • Folk", "garba", "Gujarati", "party", 0xFFF59E0B, 0xFFEC4899, 203),
+                new ShelfCard("Bollywood Sunset", "Hindi • Romantic • Soulful", "romantic hindi", "Hindi", "romantic", 0xFFF43F5E, 0xFFA855F7, 204),
+                new ShelfCard("Punjabi Highway", "Bhangra • Bass • Energy", "bhangra", "Punjabi", "energetic", 0xFFF97316, 0xFF8B5CF6, 205),
+                new ShelfCard("Anime Openings Mix", "Epic • Shonen • High Energy", "anime", "Japanese", "adventure", 0xFF8B5CF6, 0xFFEC4899, 206)
         );
     }
 
     public static List<ShelfCard> getDiscoverCharts() {
         return Arrays.asList(
-                new ShelfCard("Trending Worldwide", "Top global HQ tracks", "pop trending", "All", "happy", 0xFFA855F7, 0xFFEC4899, 301),
-                new ShelfCard("Trending India", "Hindi & Desi chartbusters", "hindi bollywood trending", "Hindi", "party", 0xFFEC4899, 0xFFF59E0B, 302),
-                new ShelfCard("Trending Gujarat", "Garba, Folk & Dayro", "gujarati garba", "Gujarati", "party", 0xFFF59E0B, 0xFFEF4444, 303),
-                new ShelfCard("Trending Punjab", "Punjabi rap & bhangra", "punjabi song", "Punjabi", "energetic", 0xFFF97316, 0xFF8B5CF6, 304),
-                new ShelfCard("Anime Soundtracks", "Openings, Endings & OSTs", "anime soundtrack", "Japanese", "dreamy", 0xFF8B5CF6, 0xFF4BE8FF, 305),
-                new ShelfCard("English Pop", "Global pop & EDM", "english pop song", "English", "happy", 0xFF3B82F6, 0xFF06B6D4, 306),
-                new ShelfCard("Japanese Music", "J-Pop & Tokyo Lo-Fi", "jpop japanese", "Japanese", "chill", 0xFFEC4899, 0xFF6366F1, 307),
-                new ShelfCard("Korean Music", "K-Pop & K-Drama Ballads", "kpop korean", "Korean", "romantic", 0xFFC084FC, 0xFF22D3EE, 308)
+                new ShelfCard("Trending Worldwide", "Top global HQ tracks", "pop", "All", "happy", 0xFFA855F7, 0xFFEC4899, 301),
+                new ShelfCard("Trending India", "Hindi & Desi chartbusters", "bollywood", "Hindi", "party", 0xFFEC4899, 0xFFF59E0B, 302),
+                new ShelfCard("Trending Gujarat", "Garba, Folk & Dayro", "garba", "Gujarati", "party", 0xFFF59E0B, 0xFFEF4444, 303),
+                new ShelfCard("Trending Punjab", "Punjabi rap & bhangra", "punjabi", "Punjabi", "energetic", 0xFFF97316, 0xFF8B5CF6, 304),
+                new ShelfCard("Anime Soundtracks", "Openings, Endings & OSTs", "anime", "Japanese", "dreamy", 0xFF8B5CF6, 0xFF4BE8FF, 305),
+                new ShelfCard("English Pop", "Global pop & EDM", "pop", "English", "happy", 0xFF3B82F6, 0xFF06B6D4, 306),
+                new ShelfCard("Japanese Music", "J-Pop & Tokyo Lo-Fi", "jpop", "Japanese", "chill", 0xFFEC4899, 0xFF6366F1, 307),
+                new ShelfCard("Korean Music", "K-Pop & K-Drama Ballads", "kpop", "Korean", "romantic", 0xFFC084FC, 0xFF22D3EE, 308)
         );
     }
 

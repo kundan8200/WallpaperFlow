@@ -23,15 +23,156 @@ import java.util.Set;
 // 1. Phone MediaStore local MP3/M4A/FLAC songs (100% full-length offline)
 // 2. Audius public API (full-length 1–15 min ad-free MP3 streams with full timeline)
 public class MusicSources {
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) YUME/4.0";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) YUME/4.1";
     private static final int MIN_FULL_SECONDS = 60;
     private static final int MAX_FULL_SECONDS = 900;
+    private static final long CACHE_TTL_MS = 5 * 60 * 1000L;
+
+    private static class CacheEntry {
+        final long createdAt;
+        final List<MusicTrack> tracks;
+        final String corrected;
+        final String diagnostics;
+        CacheEntry(List<MusicTrack> t, String c, String d) { this.createdAt = System.currentTimeMillis(); this.tracks = t; this.corrected = c; this.diagnostics = d; }
+    }
+    private static final java.util.Map<String, CacheEntry> SEARCH_CACHE = new java.util.HashMap<>();
 
     private volatile String lastCorrectedQuery = "";
+    private volatile String lastDiagnostics = "";
     private volatile String jamendoClientId = "";
 
-    public String getLastCorrectedQuery() {
-        return lastCorrectedQuery;
+    public String getLastCorrectedQuery() { return lastCorrectedQuery; }
+    public String getLastDiagnostics() { return lastDiagnostics; }
+    public static String stripParentheticalPublic(String s) { return stripParenthetical(s); }
+
+    public static String dedupKey(String title, String artist) {
+        String t = normalizeForMatch(stripParenthetical(title));
+        String a = artist != null ? normalizeForMatch(artist.split("[,&]")[0]) : "";
+        if (t.length() > 28) t = t.substring(0, 28);
+        if (a.length() > 14) a = a.substring(0, 14);
+        return t + "|" + a;
+    }
+
+    public static String httpGetStatic(String urlStr, int timeoutMs) throws Exception {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
+            conn.setRequestProperty("User-Agent", USER_AGENT);
+            conn.setRequestProperty("Accept", "application/json, text/plain, */*");
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return sb.toString();
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    // Read-only catalog metadata lookup (supports native scripts, transliteration & lyric phrases!)
+    public List<MusicTrack> fetchCatalogMetadata(String query, String country, int limit) {
+        List<MusicTrack> list = new ArrayList<>();
+        try {
+            String encoded = URLEncoder.encode(query, "UTF-8");
+            String c = (country != null && !country.isEmpty()) ? ("&country=" + country) : "";
+            String url = "https://itunes.apple.com/search?term=" + encoded + "&media=music&entity=song" + c + "&limit=" + limit;
+            String json = httpGetStatic(url, 8000);
+            if (json == null || json.isEmpty()) return list;
+            JSONObject root = new JSONObject(json);
+            JSONArray results = root.optJSONArray("results");
+            if (results == null) return list;
+            for (int i = 0; i < results.length(); i++) {
+                JSONObject item = results.optJSONObject(i);
+                if (item == null) continue;
+                String title = item.optString("trackName", "");
+                String artist = item.optString("artistName", "");
+                if (title.isEmpty()) continue;
+                MusicTrack t = new MusicTrack();
+                t.id = "cat:" + item.optLong("trackId", i);
+                t.title = title;
+                t.artist = artist.isEmpty() ? "Unknown Artist" : artist;
+                t.album = item.optString("collectionName", "");
+                t.artworkUrl = item.optString("artworkUrl100", "").replace("100x100bb", "480x480bb");
+                t.durationSeconds = (int) Math.round(item.optDouble("trackTimeMillis", 0) / 1000.0);
+                String rel = item.optString("releaseDate", "");
+                if (rel.length() >= 4) t.releaseYear = rel.substring(0, 4);
+                t.language = guessLanguage(title + " " + artist + " " + t.album, "Unknown");
+                t.source = "Catalog";
+                t.playbackType = "METADATA";
+                t.isPreview = false;
+                t.isLocal = false;
+                list.add(t);
+            }
+        } catch (Exception ignored) {}
+        return list;
+    }
+
+    // Attempts to resolve a FULL playable audio track (Audius / Archive / Jamendo) for a metadata/lyrics hit.
+    public MusicTrack findPlayableMatch(String title, String artist, String language) {
+        String cleanTitle = stripParenthetical(title);
+        String mainArtist = artist != null ? artist.split("[,&]")[0].trim() : "";
+        String lang = (language != null && !language.isEmpty() && !language.equals("Unknown")) ? language : "All";
+        List<MusicTrack> candidates = new ArrayList<>();
+        try { candidates.addAll(searchAudius(cleanTitle, lang, "all", 8)); } catch (Exception ignored) {}
+        if (candidates.isEmpty() && !mainArtist.isEmpty()) {
+            try { candidates.addAll(searchAudius(cleanTitle + " " + mainArtist, lang, "all", 6)); } catch (Exception ignored) {}
+        }
+        if (jamendoClientId != null && !jamendoClientId.isEmpty() && candidates.isEmpty()) {
+            try { candidates.addAll(searchJamendo(cleanTitle, lang, "all", 5)); } catch (Exception ignored) {}
+        }
+        if (candidates.isEmpty()) {
+            try { candidates.addAll(searchArchiveOrg(cleanTitle, lang, "all", 4)); } catch (Exception ignored) {}
+        }
+        MusicTrack best = null;
+        double bestScore = 0.0;
+        for (MusicTrack c : candidates) {
+            if (c == null || !c.isPlayableAudio()) continue;
+            double s = fuzzySimilarity(cleanTitle, stripParenthetical(c.title)) * 0.72
+                    + fuzzySimilarity(mainArtist, c.artist) * 0.28;
+            if (s > bestScore) { bestScore = s; best = c; }
+        }
+        return (best != null && bestScore >= 0.42) ? best : null;
+    }
+
+    // Builds progressive fallback queries fixing strict multi-word AND queries on Audius (e.g. "gujarati garba" -> "garba").
+    private static List<String> buildProgressiveQueries(String raw) {
+        List<String> out = new ArrayList<>();
+        String q = raw != null ? raw.trim() : "";
+        if (q.isEmpty()) return out;
+        out.add(q);
+
+        String[] stopWords = new String[]{
+                "gujarati", "hindi", "punjabi", "english", "japanese", "korean", "marathi", "tamil", "telugu",
+                "malayalam", "kannada", "bengali", "bhojpuri", "haryanvi", "assamese", "odia", "urdu", "rajasthani",
+                "song", "songs", "music", "track", "hits", "hit", "official", "audio", "video",
+                "trending", "best", "top", "new", "old", "openings", "endings", "collection", "mix"
+        };
+        Set<String> stopSet = new HashSet<>();
+        java.util.Collections.addAll(stopSet, stopWords);
+
+        String[] words = q.toLowerCase().split("[\\s\\-_]+");
+        StringBuilder stripped = new StringBuilder();
+        String longest = "";
+        for (String w : words) {
+            if (w.length() > longest.length() && !stopSet.contains(w)) longest = w;
+            if (!w.isEmpty() && !stopSet.contains(w)) {
+                if (stripped.length() > 0) stripped.append(' ');
+                stripped.append(w);
+            }
+        }
+        String s = stripped.toString().trim();
+        if (!s.isEmpty() && !s.equalsIgnoreCase(q)) out.add(s);
+        if (!longest.isEmpty() && longest.length() >= 3 && !longest.equalsIgnoreCase(q) && !longest.equalsIgnoreCase(s)) {
+            out.add(longest);
+        }
+        return out;
     }
 
     public void setJamendoClientId(String id) {
@@ -71,128 +212,220 @@ public class MusicSources {
 
     public List<MusicTrack> searchOnline(String query, String language, String categoryId) {
         lastCorrectedQuery = "";
+        lastDiagnostics = "";
+        final String lang = (language == null || language.isEmpty()) ? "All" : language;
+        final String trimmed = query != null ? query.trim() : "";
+        final MusicCategory cat = MusicCategory.findById(categoryId);
+
+        // Cache hit check (5 min TTL)
+        final String cacheKey = (trimmed + "|" + lang + "|" + cat.id + "|" + (jamendoClientId.isEmpty() ? "0" : "1")).toLowerCase();
+        synchronized (SEARCH_CACHE) {
+            CacheEntry ce = SEARCH_CACHE.get(cacheKey);
+            if (ce != null && (System.currentTimeMillis() - ce.createdAt) < CACHE_TTL_MS) {
+                lastCorrectedQuery = ce.corrected;
+                lastDiagnostics = ce.diagnostics + " (cached)";
+                return new ArrayList<>(ce.tracks);
+            }
+        }
+
         List<MusicTrack> combined = new ArrayList<>();
-        String lang = (language == null || language.isEmpty()) ? "All" : language;
-        String trimmed = query != null ? query.trim() : "";
-        MusicCategory cat = MusicCategory.findById(categoryId);
+        final List<String> diag = java.util.Collections.synchronizedList(new ArrayList<String>());
 
         try {
             if (!trimmed.isEmpty()) {
-                // Multi-pass fuzzy search (NO artificial "hindi"/"punjabi" suffix!)
-                // 1. Direct query on Audius
-                combined.addAll(searchAudius(trimmed, lang, cat.id, 16));
-
-                // 2. Spell-correction & related-artist hints (metadata ONLY — ZERO 30s previews added!)
-                List<String> hints = fetchSpellAndRelatedHints(trimmed, lang);
-                String primaryCorrected = "";
-                int hintCalls = 0;
-                for (String hint : hints) {
-                    if (hintCalls >= 3) break;
-                    if (hint == null || hint.isEmpty() || hint.equalsIgnoreCase(trimmed)) continue;
-                    if (primaryCorrected.isEmpty()) primaryCorrected = hint;
-                    combined.addAll(searchAudius(hint, lang, cat.id, 12));
-                    hintCalls++;
-                }
-
-                if (!primaryCorrected.isEmpty() && fuzzySimilarity(primaryCorrected, trimmed) < 0.92) {
-                    lastCorrectedQuery = primaryCorrected;
-                }
-
-                // 3. Longest keyword fallback if still sparse
-                if (combined.size() < 4) {
-                    String[] words = trimmed.split("[\\s\\-_]+");
-                    String longest = "";
-                    for (String w : words) {
-                        if (w.length() > longest.length()) longest = w;
-                    }
-                    if (longest.length() >= 3) {
-                        combined.addAll(searchAudius(longest, lang, cat.id, 14));
-                    }
-                }
-
-                // 4. Multi-website expansion: Archive.org (Netlabels/Open Music) + Jamendo (if configured)
+                // Parallel multi-provider fan-out for speed & maximum coverage!
+                java.util.concurrent.ExecutorService exec = java.util.concurrent.Executors.newFixedThreadPool(4);
                 try {
-                    String archQ = !primaryCorrected.isEmpty() ? primaryCorrected : trimmed;
-                    combined.addAll(searchArchiveOrg(archQ, lang, cat.id, 6));
-                } catch (Exception ignored) {}
+                    java.util.concurrent.Future<List<MusicTrack>> audiusFut = exec.submit(new java.util.concurrent.Callable<List<MusicTrack>>() {
+                        @Override public List<MusicTrack> call() {
+                            List<MusicTrack> aOut = new ArrayList<>();
+                            try {
+                                List<String> attempts = buildProgressiveQueries(trimmed);
+                                for (String attempt : attempts) {
+                                    aOut.addAll(searchAudius(attempt, lang, cat.id, 14));
+                                    if (aOut.size() >= 10) break;
+                                }
+                                diag.add("Audius:" + aOut.size());
+                            } catch (Exception e) {
+                                diag.add("Audius:err");
+                            }
+                            return aOut;
+                        }
+                    });
+                    java.util.concurrent.Future<List<MusicTrack>> catInFut = exec.submit(new java.util.concurrent.Callable<List<MusicTrack>>() {
+                        @Override public List<MusicTrack> call() {
+                            List<MusicTrack> c = fetchCatalogMetadata(trimmed, "IN", 5);
+                            return c;
+                        }
+                    });
+                    java.util.concurrent.Future<List<MusicTrack>> catGlFut = exec.submit(new java.util.concurrent.Callable<List<MusicTrack>>() {
+                        @Override public List<MusicTrack> call() {
+                            List<MusicTrack> c = fetchCatalogMetadata(trimmed, "US", 5);
+                            return c;
+                        }
+                    });
+                    java.util.concurrent.Future<List<MusicTrack>> archFut = exec.submit(new java.util.concurrent.Callable<List<MusicTrack>>() {
+                        @Override public List<MusicTrack> call() {
+                            try {
+                                List<String> attempts = buildProgressiveQueries(trimmed);
+                                String aq = attempts.size() > 1 ? attempts.get(1) : trimmed;
+                                List<MusicTrack> r = searchArchiveOrg(aq, lang, cat.id, 6);
+                                diag.add("Archive:" + r.size());
+                                return r;
+                            } catch (Exception e) {
+                                diag.add("Archive:err");
+                                return new ArrayList<>();
+                            }
+                        }
+                    });
 
-                if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
-                    try {
-                        String jamQ = !primaryCorrected.isEmpty() ? primaryCorrected : trimmed;
-                        combined.addAll(searchJamendo(jamQ, lang, cat.id, 8));
-                    } catch (Exception ignored) {}
+                    List<MusicTrack> audiusRes = new ArrayList<>();
+                    try { audiusRes = audiusFut.get(); } catch (Exception ignored) {}
+                    combined.addAll(audiusRes);
+
+                    List<MusicTrack> catRes = new ArrayList<>();
+                    try { catRes.addAll(catInFut.get()); } catch (Exception ignored) {}
+                    try { catRes.addAll(catGlFut.get()); } catch (Exception ignored) {}
+                    diag.add("Catalog:" + catRes.size());
+
+                    // Use Catalog metadata for native-script transliteration ("तुम ही हो" -> "Tum Hi Ho", "કેસરિયા" -> "Kesariya") & typo correction!
+                    String primaryCorrected = "";
+                    Set<String> triedHints = new HashSet<>();
+                    triedHints.add(trimmed.toLowerCase());
+                    int hintCalls = 0;
+                    for (MusicTrack cm : catRes) {
+                        if (hintCalls >= 3) break;
+                        String cleanHint = stripParenthetical(cm.title);
+                        if (cleanHint.isEmpty() || !triedHints.add(cleanHint.toLowerCase())) continue;
+                        if (primaryCorrected.isEmpty()) primaryCorrected = cleanHint;
+                        if (combined.size() < 12 || fuzzySimilarity(cleanHint, trimmed) < 0.75) {
+                            try {
+                                combined.addAll(searchAudius(cleanHint, lang, cat.id, 10));
+                                hintCalls++;
+                            } catch (Exception ignored) {}
+                        }
+                    }
+
+                    if (!primaryCorrected.isEmpty() && fuzzySimilarity(primaryCorrected, trimmed) < 0.92) {
+                        lastCorrectedQuery = primaryCorrected;
+                    }
+
+                    try { combined.addAll(archFut.get()); } catch (Exception ignored) {}
+
+                    if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
+                        try {
+                            String jamQ = !primaryCorrected.isEmpty() ? primaryCorrected : trimmed;
+                            List<MusicTrack> jr = searchJamendo(jamQ, lang, cat.id, 10);
+                            combined.addAll(jr);
+                            diag.add("Jamendo:" + jr.size());
+                        } catch (Exception e) {
+                            diag.add("Jamendo:err");
+                        }
+                    } else {
+                        diag.add("Jamendo:key off");
+                    }
+
+                    // Include unmatched top Catalog metadata entries clearly marked METADATA ONLY so users always see accurate song matches!
+                    int metaAdded = 0;
+                    for (MusicTrack cm : catRes) {
+                        if (metaAdded >= 4) break;
+                        if (cm.title.isEmpty()) continue;
+                        String k = dedupKey(cm.title, cm.artist);
+                        boolean alreadyPlayable = false;
+                        for (MusicTrack ex : combined) {
+                            if (dedupKey(ex.title, ex.artist).equals(k) && ex.isPlayableAudio()) { alreadyPlayable = true; break; }
+                        }
+                        if (!alreadyPlayable) {
+                            combined.add(cm);
+                            metaAdded++;
+                        }
+                    }
+                } finally {
+                    exec.shutdownNow();
                 }
 
-                // 5. Final fallback so search never shows an empty list
-                if (combined.isEmpty()) {
-                    String broader = lang.equalsIgnoreCase("Hindi") ? "hindi song"
-                            : lang.equalsIgnoreCase("Punjabi") ? "punjabi song"
-                            : lang.equalsIgnoreCase("Gujarati") ? "gujarati"
-                            : "english pop song";
-                    combined.addAll(searchAudius(broader, lang, cat.id, 12));
+                // Final graceful fallback if zero playable tracks matched even with hints
+                if (combined.isEmpty() && !"All".equalsIgnoreCase(lang)) {
+                    try { combined.addAll(searchAudius(lang.toLowerCase(), lang, cat.id, 10)); } catch (Exception ignored) {}
                 }
             } else if (cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
-                combined.addAll(searchAudius("hindi song", "Hindi", "all", 8));
-                combined.addAll(searchAudius("punjabi song", "Punjabi", "all", 7));
-                combined.addAll(searchAudius("gujarati", "Gujarati", "all", 7));
+                combined.addAll(searchAudius("hindi", "Hindi", "all", 8));
+                combined.addAll(searchAudius("punjabi", "Punjabi", "all", 7));
+                combined.addAll(searchAudius("garba", "Gujarati", "all", 7));
                 combined.addAll(fetchAudiusTrending(6));
-                try { combined.addAll(searchArchiveOrg("dance music", "English", "all", 4)); } catch (Exception ignored) {}
+                try { combined.addAll(searchArchiveOrg("pop music", "English", "all", 4)); } catch (Exception ignored) {}
                 if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
                     try { combined.addAll(searchJamendo("pop", "English", "all", 6)); } catch (Exception ignored) {}
                 }
+                diag.add("Audius:" + combined.size());
             } else if (!cat.id.equals("all") && lang.equalsIgnoreCase("All")) {
-                combined.addAll(searchAudius(cat.hindiQuery, "Hindi", cat.id, 7));
-                combined.addAll(searchAudius(cat.punjabiQuery, "Punjabi", cat.id, 6));
-                combined.addAll(searchAudius(cat.gujaratiQuery, "Gujarati", cat.id, 6));
-                combined.addAll(searchAudius(cat.englishQuery, "English", cat.id, 6));
+                combined.addAll(searchAudius(firstKeyword(cat.hindiQuery), "Hindi", cat.id, 7));
+                combined.addAll(searchAudius(firstKeyword(cat.punjabiQuery), "Punjabi", cat.id, 6));
+                combined.addAll(searchAudius(firstKeyword(cat.gujaratiQuery), "Gujarati", cat.id, 6));
+                combined.addAll(searchAudius(firstKeyword(cat.englishQuery), "English", cat.id, 6));
                 try { combined.addAll(searchArchiveOrg(cat.allQuery, "English", cat.id, 4)); } catch (Exception ignored) {}
-                if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
-                    try { combined.addAll(searchJamendo(cat.allQuery, "English", cat.id, 6)); } catch (Exception ignored) {}
-                }
-                if (combined.size() < 6 && !cat.allQuery.isEmpty()) {
-                    combined.addAll(searchAudius(cat.allQuery, "English", cat.id, 12));
-                }
+                diag.add("Mix:" + combined.size());
             } else {
                 String catQuery = cat.getQueryForLanguage(lang);
-                if (catQuery == null || catQuery.isEmpty()) catQuery = buildQuery("", lang);
-                combined.addAll(searchAudius(catQuery, lang, cat.id, 18));
+                if (catQuery == null || catQuery.isEmpty()) catQuery = YumeData.findLanguage(lang).defaultQuery;
+                for (String attempt : buildProgressiveQueries(catQuery)) {
+                    combined.addAll(searchAudius(attempt, lang, cat.id, 16));
+                    if (combined.size() >= 10) break;
+                }
                 if ("Gujarati".equalsIgnoreCase(lang) && combined.size() < 8) {
+                    combined.addAll(searchAudius("garba", "Gujarati", cat.id, 10));
                     combined.addAll(searchAudius("dandiya", "Gujarati", cat.id, 10));
-                    combined.addAll(searchAudius("gujarati", "Gujarati", cat.id, 10));
                 }
-                try { combined.addAll(searchArchiveOrg(catQuery, lang, cat.id, 5)); } catch (Exception ignored) {}
+                try { combined.addAll(searchArchiveOrg(lang.toLowerCase(), lang, cat.id, 5)); } catch (Exception ignored) {}
                 if (jamendoClientId != null && !jamendoClientId.isEmpty()) {
-                    try { combined.addAll(searchJamendo(catQuery, lang, cat.id, 6)); } catch (Exception ignored) {}
-                }
-                if (combined.size() < 4 && !cat.allQuery.isEmpty()) {
-                    combined.addAll(searchAudius(cat.allQuery, lang, cat.id, 14));
+                    try { combined.addAll(searchJamendo(lang.toLowerCase(), lang, cat.id, 6)); } catch (Exception ignored) {}
                 }
                 if (combined.size() < 4) {
-                    String broader = lang.equalsIgnoreCase("Hindi") ? "hindi song"
-                            : lang.equalsIgnoreCase("Punjabi") ? "punjabi song"
-                            : lang.equalsIgnoreCase("Gujarati") ? "gujarati"
-                            : "english pop song";
-                    combined.addAll(searchAudius(broader, lang, cat.id, 12));
+                    combined.addAll(fetchAudiusTrending(10));
                 }
+                diag.add(lang + ":" + combined.size());
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            diag.add("Err:" + e.getMessage());
+        }
 
-        List<MusicTrack> unique = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
+        // Smart deduplication: prefer FULL playable HQ tracks over METADATA entries
+        java.util.Map<String, MusicTrack> bestByKey = new java.util.LinkedHashMap<>();
         for (MusicTrack t : combined) {
-            if (t == null || t.id.isEmpty() || t.streamUrl.isEmpty() || t.isPreview) continue;
-            if (t.durationSeconds > 0 && (t.durationSeconds < MIN_FULL_SECONDS || t.durationSeconds > MAX_FULL_SECONDS)) continue;
-            if (seen.add(t.id)) {
-                unique.add(t);
+            if (t == null || t.id.isEmpty() || t.isPreview) continue;
+            if (t.isPlayableAudio() && (t.streamUrl == null || t.streamUrl.isEmpty())) continue;
+            if (t.durationSeconds > 0 && (t.durationSeconds < MIN_FULL_SECONDS || t.durationSeconds > MAX_FULL_SECONDS) && t.isPlayableAudio()) continue;
+
+            String dk = dedupKey(t.title, t.artist);
+            MusicTrack existing = bestByKey.get(dk);
+            if (existing == null) {
+                bestByKey.put(dk, t);
+            } else if (!existing.isPlayableAudio() && t.isPlayableAudio()) {
+                if (t.artworkUrl.isEmpty() && !existing.artworkUrl.isEmpty()) t.artworkUrl = existing.artworkUrl;
+                bestByKey.put(dk, t);
             }
         }
+        List<MusicTrack> unique = new ArrayList<>(bestByKey.values());
 
         if (!trimmed.isEmpty()) {
             String target = !lastCorrectedQuery.isEmpty() ? lastCorrectedQuery : trimmed;
             rankByFuzzyRelevance(unique, trimmed, target);
         }
 
+        StringBuilder dsb = new StringBuilder();
+        for (String s : diag) { if (dsb.length() > 0) dsb.append(" • "); dsb.append(s); }
+        lastDiagnostics = dsb.toString();
+
+        synchronized (SEARCH_CACHE) {
+            if (SEARCH_CACHE.size() > 35) SEARCH_CACHE.clear();
+            SEARCH_CACHE.put(cacheKey, new CacheEntry(new ArrayList<>(unique), lastCorrectedQuery, lastDiagnostics));
+        }
         return unique;
+    }
+
+    private static String firstKeyword(String q) {
+        List<String> list = buildProgressiveQueries(q);
+        return list.isEmpty() ? (q != null ? q : "music") : list.get(list.size() - 1);
     }
 
     // Uses iTunes Search strictly as a read-only spell-correction & related-artist hint lookup.
